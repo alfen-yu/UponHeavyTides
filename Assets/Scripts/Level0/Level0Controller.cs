@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
+using UponHeavyTides.Interaction;
 
 namespace UponHeavyTides.Level0
 {
@@ -14,12 +15,14 @@ namespace UponHeavyTides.Level0
         public bool hasMetElderTurtle = false;
         public bool hasDiscoveredClue = false;
 
-        [Header("UI Elements")]
-        private TextMeshProUGUI objectiveText;
-        private TextMeshProUGUI collectiblesCounterText;
-        private GameObject cluePopupPanel;
-        private TextMeshProUGUI clueTitleText;
-        private TextMeshProUGUI clueBodyText;
+        [Header("Inspector Bound UI Elements (Pre-existing Scene Canvas)")]
+        [SerializeField] private Canvas hudCanvas;
+        [SerializeField] private TextMeshProUGUI objectiveText;
+        [SerializeField] private GameObject collectiblesContainer;
+        [SerializeField] private TextMeshProUGUI collectiblesCounterText;
+        [SerializeField] private GameObject cluePopupPanel;
+        [SerializeField] private TextMeshProUGUI clueTitleText;
+        [SerializeField] private TextMeshProUGUI clueBodyText;
 
         private void Awake()
         {
@@ -30,23 +33,22 @@ namespace UponHeavyTides.Level0
             }
             Instance = this;
 
-            // Ensure story progression is attached to managers
             if (GetComponent<Level0StoryFlow>() == null)
             {
                 gameObject.AddComponent<Level0StoryFlow>();
             }
 
-            // Always start Level 0 tutorial fresh
             collectiblesCollected = 0;
             hasMetElderTurtle = false;
             hasDiscoveredClue = false;
             Level0Save.Save(0, false, false);
 
-            CreateHUD();
+            EnsureHUD();
         }
 
         private void Start()
         {
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayCalmMusic();
             UpdateObjective("Awakening: Talk to the nervous crab sheltering behind the rock.");
             UpdateCollectiblesUI();
         }
@@ -67,21 +69,32 @@ namespace UponHeavyTides.Level0
 
             if (collectiblesCollected >= totalCollectibles)
             {
-                UpdateObjective("All relics gathered! Find the Elder Sea Turtle to learn the next step.");
-            }
-
-            // Crab reaction comment (first collectible)
-            if (DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive && collectiblesCollected == 1)
-            {
-                DialogueManager.Instance.StartDialogue(new List<DialogueLine>
+                if (collectiblesContainer != null)
                 {
-                    new DialogueLine
+                    collectiblesContainer.SetActive(false);
+                }
+
+                UpdateObjective("All 6 Shallows Relics gathered! Seek the School of Fish near the trench gateway to learn how to open it.");
+
+                if (Level0StoryFlow.Instance != null)
+                {
+                    Level0StoryFlow.Instance.OnAllCollectiblesGathered();
+                }
+            }
+            else
+            {
+                if (DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive && collectiblesCollected == 1)
+                {
+                    DialogueManager.Instance.StartDialogue(new List<DialogueLine>
                     {
-                        speakerName = "Crab Companion",
-                        speakerColor = new Color(1f, 0.65f, 0.3f),
-                        text = "Nice find! Those sunlit pearls and shells carry ancient memories of the shallows. Gather as many as you like before we leave!"
-                    }
-                });
+                        new DialogueLine
+                        {
+                            speakerName = "Crab Companion",
+                            speakerColor = new Color(1f, 0.65f, 0.3f),
+                            text = "Nice find! Gather all 6 sunlit pearls so we can show the School of Fish!"
+                        }
+                    });
+                }
             }
         }
 
@@ -96,25 +109,23 @@ namespace UponHeavyTides.Level0
         public void OnElderTurtleMet()
         {
             hasMetElderTurtle = true;
-            UpdateObjective("The Way of the Water: Practice moving (WASD), jumping (Space), and pushing stones on your way to the final gate.");
+            UpdateObjective("The Way of the Water: Gather all 6 glowing Shallows Relics scattered across the reefs.");
             Level0Save.Save(collectiblesCollected, hasMetElderTurtle, hasDiscoveredClue);
         }
 
         public void OnClueDiscovered(string title, string content)
         {
             hasDiscoveredClue = true;
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayClueRevealSFX();
             UpdateObjective("<color=#00FFCC>Clue Recorded!</color> Monster sucker mark found! Press [Enter] to enter Level 1.");
 
-            // Save progress
             Level0Save.Save(collectiblesCollected, hasMetElderTurtle, hasDiscoveredClue);
 
-            // Disable all world dialogue triggers so no other dialogue can ever interrupt or re-fire
             foreach (var dt in FindObjectsByType<DialogueTrigger>(FindObjectsSortMode.None))
             {
                 dt.enabled = false;
             }
 
-            // Post‑discovery dialogue
             if (DialogueManager.Instance != null)
             {
                 DialogueManager.Instance.StartDialogue(new List<DialogueLine>
@@ -123,32 +134,51 @@ namespace UponHeavyTides.Level0
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.65f, 0.3f),
-                        text = "By the Great Current...! Look at the sheer size of that sucker scar! It's lined with sharp hooked barbs..."
+                        text = "Look at that massive hooked sucker scar! Your notebook recorded the first monster clue."
                     },
                     new DialogueLine
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.65f, 0.3f),
-                        text = "Your notebook is glowing! The prophecy was true—you have sketched the beak and sucker of the beast. Press [Enter] whenever you are ready to proceed to the Kelp Forest!"
+                        text = "Press [Enter] whenever you're ready to head into the Kelp Forest!"
                     }
                 });
             }
         }
 
-        private void CreateHUD()
+        private void EnsureHUD()
         {
+            if (objectiveText != null && collectiblesCounterText != null) return;
+
+            Canvas existingCanvas = FindFirstObjectByType<Canvas>();
+            if (existingCanvas != null)
+            {
+                hudCanvas = existingCanvas;
+                var tmpTexts = existingCanvas.GetComponentsInChildren<TextMeshProUGUI>(true);
+                foreach (var t in tmpTexts)
+                {
+                    if (t.name.Contains("Objective") && objectiveText == null) objectiveText = t;
+                    if (t.name.Contains("Collectible") && collectiblesCounterText == null)
+                    {
+                        collectiblesCounterText = t;
+                        collectiblesContainer = t.transform.parent.gameObject;
+                    }
+                }
+            }
+
+            if (objectiveText != null && collectiblesCounterText != null) return;
+
             GameObject hudCanvasObj = new GameObject("Level0_HUD_Canvas");
             hudCanvasObj.transform.SetParent(transform);
-            Canvas canvas = hudCanvasObj.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 50;
+            hudCanvas = hudCanvasObj.AddComponent<Canvas>();
+            hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            hudCanvas.sortingOrder = 50;
 
             var scaler = hudCanvasObj.AddComponent<UnityEngine.UI.CanvasScaler>();
             scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             hudCanvasObj.AddComponent<UnityEngine.UI.GraphicRaycaster>();
 
-            // Objective Box
             GameObject objContainer = new GameObject("ObjectiveContainer");
             objContainer.transform.SetParent(hudCanvasObj.transform, false);
             RectTransform objRect = objContainer.AddComponent<RectTransform>();
@@ -171,19 +201,18 @@ namespace UponHeavyTides.Level0
             objectiveText.color = Color.white;
             objectiveText.text = "Loading Objective...";
 
-            // Collectibles Box
-            GameObject colContainer = new GameObject("CollectiblesContainer");
-            colContainer.transform.SetParent(hudCanvasObj.transform, false);
-            RectTransform colRect = colContainer.AddComponent<RectTransform>();
+            collectiblesContainer = new GameObject("CollectiblesContainer");
+            collectiblesContainer.transform.SetParent(hudCanvasObj.transform, false);
+            RectTransform colRect = collectiblesContainer.AddComponent<RectTransform>();
             colRect.anchorMin = new Vector2(0.78f, 0.90f);
             colRect.anchorMax = new Vector2(0.98f, 0.98f);
             colRect.offsetMin = Vector2.zero;
             colRect.offsetMax = Vector2.zero;
-            var colBg = colContainer.AddComponent<UnityEngine.UI.Image>();
+            var colBg = collectiblesContainer.AddComponent<UnityEngine.UI.Image>();
             colBg.color = new Color(0.02f, 0.08f, 0.12f, 0.75f);
 
             GameObject colTextObj = new GameObject("CollectiblesText");
-            colTextObj.transform.SetParent(colContainer.transform, false);
+            colTextObj.transform.SetParent(collectiblesContainer.transform, false);
             RectTransform ctRect = colTextObj.AddComponent<RectTransform>();
             ctRect.anchorMin = new Vector2(0.05f, 0.1f);
             ctRect.anchorMax = new Vector2(0.95f, 0.9f);
@@ -194,46 +223,6 @@ namespace UponHeavyTides.Level0
             collectiblesCounterText.color = new Color(1f, 0.85f, 0.3f);
             collectiblesCounterText.alignment = TextAlignmentOptions.Center;
             collectiblesCounterText.text = $"Shallows Relics: {collectiblesCollected}/{totalCollectibles}";
-
-            // Clue Popup
-            cluePopupPanel = new GameObject("CluePopupPanel");
-            cluePopupPanel.transform.SetParent(hudCanvasObj.transform, false);
-            RectTransform cpRect = cluePopupPanel.AddComponent<RectTransform>();
-            cpRect.anchorMin = new Vector2(0.25f, 0.65f);
-            cpRect.anchorMax = new Vector2(0.75f, 0.85f);
-            cpRect.offsetMin = Vector2.zero;
-            cpRect.offsetMax = Vector2.zero;
-            var cpBg = cluePopupPanel.AddComponent<UnityEngine.UI.Image>();
-            cpBg.color = new Color(0.05f, 0.25f, 0.22f, 0.92f);
-
-            GameObject cpTitleObj = new GameObject("ClueTitle");
-            cpTitleObj.transform.SetParent(cluePopupPanel.transform, false);
-            RectTransform cptRect = cpTitleObj.AddComponent<RectTransform>();
-            cptRect.anchorMin = new Vector2(0.05f, 0.60f);
-            cptRect.anchorMax = new Vector2(0.95f, 0.92f);
-            cptRect.offsetMin = Vector2.zero;
-            cptRect.offsetMax = Vector2.zero;
-            clueTitleText = cpTitleObj.AddComponent<TextMeshProUGUI>();
-            clueTitleText.fontSize = 24;
-            clueTitleText.fontStyle = FontStyles.Bold;
-            clueTitleText.color = new Color(0.3f, 1f, 0.8f);
-            clueTitleText.alignment = TextAlignmentOptions.Center;
-            clueTitleText.text = "CLUE RECORDED";
-
-            GameObject cpBodyObj = new GameObject("ClueBody");
-            cpBodyObj.transform.SetParent(cluePopupPanel.transform, false);
-            RectTransform cpbRect = cpBodyObj.AddComponent<RectTransform>();
-            cpbRect.anchorMin = new Vector2(0.05f, 0.10f);
-            cpbRect.anchorMax = new Vector2(0.95f, 0.58f);
-            cpbRect.offsetMin = Vector2.zero;
-            cpbRect.offsetMax = Vector2.zero;
-            clueBodyText = cpBodyObj.AddComponent<TextMeshProUGUI>();
-            clueBodyText.fontSize = 18;
-            clueBodyText.color = Color.white;
-            clueBodyText.alignment = TextAlignmentOptions.Center;
-            clueBodyText.text = "...";
-
-            cluePopupPanel.SetActive(false);
         }
 
         private void Update()

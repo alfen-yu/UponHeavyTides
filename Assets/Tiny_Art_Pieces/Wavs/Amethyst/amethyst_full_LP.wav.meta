@@ -1,0 +1,29 @@
+fileFormatVersion: 2
+guid: b27bc09c3e9d5834789c58f5b4978223
+timeCreated: 1500876642
+licenseType: Store
+AudioImporter:
+  serializedVersion: 6
+  defaultSettings:
+    loadType: 0
+    sampleRateSetting: 0
+    sampleRateOverride: 44100
+    compressionFormat: 1
+    quality: 1
+    conversionMode: 0
+  platformSettingOverrides: {}
+  forceToMono: 0
+  normalize: 1
+  preloadAudioData: 1
+  loadInBackground: 0
+  3D: 1
+  userData: 
+  assetBundleName: 
+  assetBundleVariant: 
+AssetOrigin:
+  serializedVersion: 1
+  productId: 96260
+  packageName: Tiny Art Pieces
+  packageVersion: 1.0
+  assetPath: Assets/Tiny_Art_Pieces/Wavs/Amethyst/amethyst_full_LP.wav
+  uploadId: 191631

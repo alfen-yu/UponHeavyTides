@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
 using UnityEngine.AI;
+using UponHeavyTides.Player;
 
 namespace UponHeavyTides.AI
 {
@@ -8,9 +9,9 @@ namespace UponHeavyTides.AI
     {
         public enum CompanionMode
         {
-            WaitingForPlayer,   // Stays put until found and spoken to
-            LeadingToTarget,    // Leads the player to a destination (e.g. Elder Turtle)
-            FollowingPlayer     // Follows player everywhere
+            WaitingForPlayer,
+            LeadingToTarget,
+            FollowingPlayer
         }
 
         [Header("State")]
@@ -56,6 +57,11 @@ namespace UponHeavyTides.AI
         {
             if (target == null)
             {
+                if (PlayerMovement.Instance != null)
+                {
+                    target = PlayerMovement.Instance.transform;
+                    return;
+                }
                 var player = GameObject.FindGameObjectWithTag("Player");
                 if (player != null)
                 {
@@ -143,7 +149,6 @@ namespace UponHeavyTides.AI
                     onArrivedAtDestination = null;
                     callback?.Invoke();
 
-                    // Face towards the Elder Sea Turtle
                     Vector3 lookDir = (new Vector3(0f, 0f, -9.5f) - transform.position);
                     lookDir.y = 0;
                     if (lookDir.sqrMagnitude > 0.01f)
@@ -185,7 +190,6 @@ namespace UponHeavyTides.AI
             }
             else
             {
-                // Smooth frame-by-frame fallback movement if not on NavMesh
                 Vector3 dir = (point - transform.position);
                 dir.y = 0f;
                 if (dir.sqrMagnitude > 0.05f)

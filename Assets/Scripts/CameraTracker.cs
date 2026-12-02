@@ -1,18 +1,39 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UponHeavyTides.Player;
 
 public class CameraTracker : MonoBehaviour
 {
-    [Header("Target Tracking")]
-    public Transform target;
-    public float distance = 7.5f;
-    public float height = 4.5f;
-    public float transition = 6f;
+    [Header("Third-Person Action Camera (Close Behind Head/Shoulders)")]
+    [SerializeField] public Transform target;
+    [Tooltip("Distance directly behind character")]
+    [SerializeField] public float distance = 2.2f;
+    [Tooltip("Height of camera (just above the player's head)")]
+    [SerializeField] public float height = 0.65f;
+    [Tooltip("Horizontal shoulder offset")]
+    [SerializeField] public float shoulderOffset = 0.15f;
+    [SerializeField] public float followSharpness = 14.0f;
 
-    [Header("Camera Rotation Controls (A / D)")]
-    [Tooltip("Turn speed in degrees per second")]
-    public float turnSpeed = 90f;
+    [Header("Mouse Orbit & Pitch Controls")]
+    [Tooltip("Horizontal mouse sensitivity")]
+    [SerializeField] public float mouseSensitivityX = 0.16f;
+    [Tooltip("Vertical mouse sensitivity")]
+    [SerializeField] public float mouseSensitivityY = 0.13f;
+    [Tooltip("Invert vertical look axis")]
+    [SerializeField] public bool invertY = false;
+    [Tooltip("Minimum vertical angle (looking up)")]
+    [SerializeField] public float minPitch = -25f;
+    [Tooltip("Maximum vertical angle (looking down)")]
+    [SerializeField] public float maxPitch = 50f;
+
+    [Header("Collision Avoidance")]
+    [SerializeField] private float collisionRadius = 0.20f;
+    [SerializeField] private float minDistanceFromTarget = 0.6f;
+    [SerializeField] private LayerMask collisionLayers = ~0;
+
     private float currentYaw = 0f;
+    private float currentPitch = 6f;
+    private bool isCursorLocked = true;
 
     private void Start()
     {
@@ -26,18 +47,71 @@ public class CameraTracker : MonoBehaviour
                 currentYaw = Quaternion.LookRotation(-dir).eulerAngles.y;
             }
         }
+
+        LockCursor(true);
     }
 
     private void FindPlayerTarget()
     {
-        if (target == null)
+        if (target != null) return;
+
+        if (PlayerMovement.Instance != null)
         {
-            var player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null)
-            {
-                target = player.transform;
-            }
+            target = PlayerMovement.Instance.transform;
+            return;
         }
+
+        var player = GameObject.FindGameObjectWithTag("Player");
+        if (player != null)
+        {
+            target = player.transform;
+        }
+    }
+
+    private void Update()
+    {
+        HandleCursorLockToggle();
+        HandleMouseLook();
+    }
+
+    private void HandleCursorLockToggle()
+    {
+        var keyboard = Keyboard.current;
+        var mouse = Mouse.current;
+
+        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
+        {
+            LockCursor(!isCursorLocked);
+        }
+
+        if (!isCursorLocked && mouse != null && mouse.leftButton.wasPressedThisFrame)
+        {
+            LockCursor(true);
+        }
+    }
+
+    private void LockCursor(bool locked)
+    {
+        isCursorLocked = locked;
+        Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
+        Cursor.visible = !locked;
+    }
+
+    private void HandleMouseLook()
+    {
+        if (!isCursorLocked) return;
+
+        var mouse = Mouse.current;
+        if (mouse == null) return;
+
+        Vector2 delta = mouse.delta.ReadValue();
+
+        currentYaw += delta.x * mouseSensitivityX;
+        currentPitch -= delta.y * mouseSensitivityY * (invertY ? -1f : 1f);
+        currentPitch = Mathf.Clamp(currentPitch, minPitch, maxPitch);
+
+        if (currentYaw < 0f) currentYaw += 360f;
+        if (currentYaw >= 360f) currentYaw -= 360f;
     }
 
     private void LateUpdate()
@@ -48,35 +122,24 @@ public class CameraTracker : MonoBehaviour
             if (target == null) return;
         }
 
-        // Camera Movements
-        var keyboard = Keyboard.current;
-        if (keyboard != null)
-        {
-            if (keyboard.aKey.isPressed)
-            {
-                currentYaw -= turnSpeed * Time.deltaTime;
-            }
-            if (keyboard.dKey.isPressed)
-            {
-                currentYaw += turnSpeed * Time.deltaTime;
-            }
-        }
+        Quaternion orbitRotation = Quaternion.Euler(currentPitch, currentYaw, 0f);
 
-        Quaternion rotation = Quaternion.Euler(0f, currentYaw, 0f);
-        Vector3 offset = rotation * new Vector3(0f, height, -distance);
-        Vector3 desiredPosition = target.position + offset;
+        Vector3 targetFocus = target.position + Vector3.up * height;
 
-        // Prevent Camera Collisions
-        Vector3 targetFocus = target.position + Vector3.up * 1.5f;
+        Vector3 localOffset = new Vector3(shoulderOffset, 0f, -distance);
+        Vector3 desiredPosition = targetFocus + orbitRotation * localOffset;
+
         Vector3 camRay = desiredPosition - targetFocus;
         float rayLen = camRay.magnitude;
-        if (rayLen > 0.1f && Physics.SphereCast(targetFocus, 0.35f, camRay.normalized, out RaycastHit hit, rayLen, ~0, QueryTriggerInteraction.Ignore))
+        if (rayLen > 0.1f && Physics.SphereCast(targetFocus, collisionRadius, camRay.normalized, out RaycastHit hit, rayLen, collisionLayers, QueryTriggerInteraction.Ignore))
         {
-            desiredPosition = targetFocus + camRay.normalized * Mathf.Max(hit.distance - 0.2f, 1.2f);
+            desiredPosition = targetFocus + camRay.normalized * Mathf.Max(hit.distance - 0.1f, minDistanceFromTarget);
         }
 
-        transform.position = Vector3.Lerp(transform.position, desiredPosition, transition * Time.deltaTime);
-        transform.LookAt(target.position + Vector3.up * 1.2f);
+        transform.position = Vector3.Lerp(transform.position, desiredPosition, followSharpness * Time.deltaTime);
+
+        Vector3 lookTarget = targetFocus + orbitRotation * new Vector3(shoulderOffset * 0.4f, 0f, 1.5f);
+        transform.LookAt(lookTarget);
     }
 
     public Quaternion GetCameraYawRotation()

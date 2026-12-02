@@ -57,7 +57,6 @@ public class UGS_Analytics : MonoBehaviour
                 await UnityServices.InitializeAsync();
             }
 
-            // Grant analytics consent via the modern Unity Developer Data framework
             try
             {
                 var consentState = new ConsentState { AnalyticsIntent = ConsentStatus.Granted };
@@ -75,7 +74,6 @@ public class UGS_Analytics : MonoBehaviour
             }
             catch
             {
-                // StartDataCollection fallback if needed
             }
 #pragma warning restore CS0618
 
@@ -118,11 +116,6 @@ public class UGS_Analytics : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Custom Event 1: Records when a player is caught by a predator in the Kelp Maze.
-    /// Event Name: PlayerCaught
-    /// Parameter: CatchNumber (int)
-    /// </summary>
     public static void RecordPlayerCaught(int catchNumber)
     {
         var customEvent = new CustomEvent("PlayerCaught")
@@ -149,11 +142,6 @@ public class UGS_Analytics : MonoBehaviour
         }
     }
 
-    /// <summary>
-    /// Custom Event 2: Records time taken to complete Level 1 when returning the shell to the Hermit Crab.
-    /// Event Name: TimeToCompletion
-    /// Parameter: DurationSeconds (float)
-    /// </summary>
     public static void RecordTimeToCompletion(float durationSeconds)
     {
         var customEvent = new CustomEvent("TimeToCompletion")

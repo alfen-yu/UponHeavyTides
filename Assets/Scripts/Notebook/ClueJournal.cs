@@ -7,27 +7,22 @@ namespace UponHeavyTides.Notebook
 {
     public class ClueJournal : MonoBehaviour
     {
-        // PublicMethods
 
-        // singleton implemented for clue journal, there can be only one journal in the entire game 
         public static ClueJournal JournalInstance { get; private set; }
 
         [SerializeField] private Clue debugClue;
 
         [SerializeField] private Clue[] debugClues;
 
-
         public IReadOnlyList<Clue> Clues => clues;
 
         public event Action<Clue> ClueAdded;
 
-        // Private Methods
         private readonly List<Clue> clues = new List<Clue>();
         private void Awake()
         {
             if (JournalInstance != null && JournalInstance != this)
             {
-                // if an extra instance is created for the notebook, destroy it immediately
                 Destroy(gameObject);
                 return;
             }
@@ -46,7 +41,6 @@ namespace UponHeavyTides.Notebook
             GameEvents.ClueCollected -= AddClue;
         }
 
-        // if the clue exists then return otherwise add it to our notebook 
         private void AddClue(Clue clue)
         {
             if (clue == null || Contains(clue)) return;

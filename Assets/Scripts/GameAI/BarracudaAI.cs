@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UponHeavyTides.Player;
 using UnityEngine.AI;
 
 namespace UponHeavyTides.AI
@@ -86,6 +87,11 @@ namespace UponHeavyTides.AI
         {
             if (playerTarget == null)
             {
+                if (PlayerMovement.Instance != null)
+                {
+                    playerTarget = PlayerMovement.Instance.transform;
+                    return;
+                }
                 var p = GameObject.FindGameObjectWithTag("Player");
                 if (p != null) playerTarget = p.transform;
             }
@@ -114,7 +120,6 @@ namespace UponHeavyTides.AI
                 detectionCooldownTimer -= Time.deltaTime;
             }
 
-            // Run State Machine
             switch (currentState)
             {
                 case AIState.Patrol:
@@ -141,7 +146,6 @@ namespace UponHeavyTides.AI
                     break;
             }
 
-            // Always run raycast whiskers so barracudas steer smoothly away from kelp walls
             ApplyWallRepulsionWhiskers();
         }
 
@@ -236,7 +240,6 @@ namespace UponHeavyTides.AI
                 if (stuckTimer >= 2.0f)
                 {
                     stuckTimer = 0f;
-                    // Barracuda is stuck against a wall or the maze archway - give up chase!
                     SetState(AIState.Investigate);
                 }
             }
@@ -251,10 +254,8 @@ namespace UponHeavyTides.AI
         {
             if (playerTarget == null) return false;
 
-            // Player is outside the left archway entrance if Z < -19.5f
             if (playerTarget.position.z < -19.5f) return false;
 
-            // Distance to sanctuary respawn position
             Vector3 respawnPos = new Vector3(-20f, 1f, -22f);
             Vector3 playerXZ = new Vector3(playerTarget.position.x, 0f, playerTarget.position.z);
             Vector3 respawnXZ = new Vector3(respawnPos.x, 0f, respawnPos.z);
@@ -277,7 +278,6 @@ namespace UponHeavyTides.AI
             Vector3 dirToPlayer = (target - origin);
             float dist = dirToPlayer.magnitude;
 
-            // Proximity detection
             if (dist <= 2.2f || (dist <= 3.8f && Vector3.Angle(transform.forward, dirToPlayer.normalized) <= 110f))
             {
                 if (!Physics.Linecast(origin, target, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore) 
@@ -290,13 +290,11 @@ namespace UponHeavyTides.AI
                 }
             }
 
-            // Vision Cone detection
             if (dist <= visionRange)
             {
                 float angle = Vector3.Angle(transform.forward, dirToPlayer.normalized);
                 if (angle <= visionAngle * 0.5f)
                 {
-                    // Line of sight
                     if (!Physics.Linecast(origin, target, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore) 
                         || hit.collider.CompareTag("Player") 
                         || hit.collider.transform == playerTarget)
@@ -321,14 +319,12 @@ namespace UponHeavyTides.AI
             Vector3 dir = (playerTarget.position - transform.position);
             float dist = dir.magnitude;
 
-            // Catch player
             if (dist <= 2.2f)
             {
                 CatchPlayer();
                 return;
             }
 
-            // Check if player broke line of sight
             bool hasLineOfSight = false;
             if (dist <= visionRange * 1.3f)
             {
@@ -362,7 +358,6 @@ namespace UponHeavyTides.AI
             MoveToPosition(investigatePosition);
             float dist = Vector3.Distance(transform.position, investigatePosition);
 
-            // Give up investigation if destination reached or 3.5 seconds elapsed
             if (dist <= 2.2f || investigateTimer >= 3.5f)
             {
                 SetState(AIState.ReturnToPatrol);
@@ -410,7 +405,6 @@ namespace UponHeavyTides.AI
             Vector3 forward = transform.forward;
             Vector3 right = transform.right;
 
-            // Whiskers
             Vector3[] whiskerDirs = new Vector3[]
             {
                 (forward - right * 0.65f).normalized,
@@ -490,7 +484,6 @@ namespace UponHeavyTides.AI
                     agent.ResetPath();
                 }
 
-                // Turn to face inward towards the next waypoint, away from the maze entrance
                 if (patrolWaypoints.Count > 1 && patrolWaypoints[1] != null)
                 {
                     Vector3 lookDir = (patrolWaypoints[1].position - targetPos);

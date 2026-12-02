@@ -39,7 +39,7 @@ namespace UponHeavyTides.Level0
         [SerializeField] private TextMeshProUGUI promptText;
 
         [Header("Settings")]
-        [SerializeField] private float typingSpeed = 0.025f;
+        [SerializeField] private float typingSpeed = 0.015f;
 
         private Queue<DialogueLine> linesQueue = new Queue<DialogueLine>();
         private bool isTyping = false;
@@ -73,7 +73,6 @@ namespace UponHeavyTides.Level0
         {
             if (!IsDialogueActive) return;
 
-            // Advance key check using New Input System
             bool advancePressed = false;
             var keyboard = Keyboard.current;
             if (keyboard != null)
@@ -88,11 +87,19 @@ namespace UponHeavyTides.Level0
                 advancePressed = mouse.leftButton.wasPressedThisFrame;
             }
 
+            if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
+            {
+                if (typingCoroutine != null) StopCoroutine(typingCoroutine);
+                isTyping = false;
+                linesQueue.Clear();
+                EndDialogue();
+                return;
+            }
+
             if (advancePressed)
             {
                 if (isTyping)
                 {
-                    // Instant finish typing
                     StopCoroutine(typingCoroutine);
                     dialogueText.text = currentFullLine;
                     isTyping = false;
@@ -171,7 +178,6 @@ namespace UponHeavyTides.Level0
 
         private void CreateRuntimeUI()
         {
-            // Create a Canvas
             GameObject canvasObj = new GameObject("DialogueCanvas");
             canvasObj.transform.SetParent(transform);
             Canvas canvas = canvasObj.AddComponent<Canvas>();
@@ -182,7 +188,6 @@ namespace UponHeavyTides.Level0
             scaler.referenceResolution = new Vector2(1920, 1080);
             canvasObj.AddComponent<GraphicRaycaster>();
 
-            // Main Panel
             dialoguePanel = new GameObject("DialoguePanel");
             dialoguePanel.transform.SetParent(canvasObj.transform, false);
             RectTransform panelRect = dialoguePanel.AddComponent<RectTransform>();
@@ -194,7 +199,6 @@ namespace UponHeavyTides.Level0
             Image panelImg = dialoguePanel.AddComponent<Image>();
             panelImg.color = new Color(0.04f, 0.12f, 0.18f, 0.88f);
 
-            // Header Banner
             GameObject headerObj = new GameObject("SpeakerText");
             headerObj.transform.SetParent(dialoguePanel.transform, false);
             RectTransform headerRect = headerObj.AddComponent<RectTransform>();
@@ -208,7 +212,6 @@ namespace UponHeavyTides.Level0
             speakerText.color = new Color(1f, 0.65f, 0.3f);
             speakerText.text = "Character Name";
 
-            // Body Text
             GameObject bodyObj = new GameObject("DialogueText");
             bodyObj.transform.SetParent(dialoguePanel.transform, false);
             RectTransform bodyRect = bodyObj.AddComponent<RectTransform>();
@@ -221,7 +224,6 @@ namespace UponHeavyTides.Level0
             dialogueText.color = Color.white;
             dialogueText.text = "Dialogue content will appear here...";
 
-            // Advance Prompt
             GameObject promptObj = new GameObject("PromptText");
             promptObj.transform.SetParent(dialoguePanel.transform, false);
             RectTransform promptRect = promptObj.AddComponent<RectTransform>();
@@ -233,7 +235,7 @@ namespace UponHeavyTides.Level0
             promptText.fontSize = 16;
             promptText.alignment = TextAlignmentOptions.Right;
             promptText.color = new Color(0.8f, 0.9f, 1f, 0.6f);
-            promptText.text = "Press [E] or [Space] to continue >";
+            promptText.text = "Press [E] / [Space] to continue  |  [Tab] Skip >";
         }
     }
 }

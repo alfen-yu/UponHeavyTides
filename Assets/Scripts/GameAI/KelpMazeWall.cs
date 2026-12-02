@@ -5,8 +5,6 @@ using UponHeavyTides.Player;
 namespace UponHeavyTides.AI
 {
     
-    /// Prevents Barracudas from entering
-    
     public class KelpMazeWall : MonoBehaviour
     {
         private BoxCollider solidCollider;
@@ -25,7 +23,6 @@ namespace UponHeavyTides.AI
 
         public void SetupCollidersAndObstacle()
         {
-            // Solid Collider 
             solidCollider = GetComponent<BoxCollider>();
             if (solidCollider == null)
             {
@@ -33,7 +30,6 @@ namespace UponHeavyTides.AI
             }
             solidCollider.isTrigger = false;
 
-            // Trigger Collider for Stealth Detection
             var existingTriggers = GetComponents<BoxCollider>();
             foreach (var col in existingTriggers)
             {
@@ -52,7 +48,6 @@ namespace UponHeavyTides.AI
                 triggerCollider.center = solidCollider.center;
             }
 
-            // NavMeshObstacle ensures Barracuda NavMeshAgents cannot path through kelp
             navObstacle = GetComponent<NavMeshObstacle>();
             if (navObstacle == null)
             {

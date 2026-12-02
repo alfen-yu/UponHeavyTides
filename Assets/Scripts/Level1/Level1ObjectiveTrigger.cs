@@ -3,6 +3,7 @@ using UponHeavyTides.Player;
 
 namespace UponHeavyTides.Level1
 {
+    [RequireComponent(typeof(Collider))]
     public class Level1ObjectiveTrigger : MonoBehaviour
     {
         public enum TriggerType
@@ -17,6 +18,15 @@ namespace UponHeavyTides.Level1
 
         public bool HasTriggered => hasTriggered;
 
+        private void Awake()
+        {
+            var col = GetComponent<Collider>();
+            if (col != null)
+            {
+                col.isTrigger = true;
+            }
+        }
+
         public void SetTriggerType(TriggerType type)
         {
             triggerType = type;
@@ -27,14 +37,29 @@ namespace UponHeavyTides.Level1
             hasTriggered = false;
         }
 
+        private void OnTriggerEnter(Collider other)
+        {
+            if (hasTriggered) return;
+            if (!other.CompareTag("Player") && other.GetComponent<PlayerMovement>() == null) return;
+
+            ActivateObjective();
+        }
+
+        private void OnTriggerStay(Collider other)
+        {
+            if (hasTriggered) return;
+            if (!other.CompareTag("Player") && other.GetComponent<PlayerMovement>() == null) return;
+
+            ActivateObjective();
+        }
+
         private void Update()
         {
             if (hasTriggered) return;
 
-            var player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null)
+            if (PlayerMovement.Instance != null)
             {
-                float dist = Vector3.Distance(transform.position, player.transform.position);
+                float dist = Vector3.Distance(transform.position, PlayerMovement.Instance.transform.position);
                 if (dist <= triggerRadius)
                 {
                     ActivateObjective();
@@ -42,12 +67,15 @@ namespace UponHeavyTides.Level1
             }
         }
 
-        private void OnTriggerEnter(Collider other)
+        public void CheckProximityTrigger(Vector3 playerPosition)
         {
             if (hasTriggered) return;
-            if (!other.CompareTag("Player") && other.GetComponent<PlayerMovement>() == null) return;
 
-            ActivateObjective();
+            float dist = Vector3.Distance(transform.position, playerPosition);
+            if (dist <= triggerRadius)
+            {
+                ActivateObjective();
+            }
         }
 
         private void ActivateObjective()

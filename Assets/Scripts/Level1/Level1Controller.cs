@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
 using UponHeavyTides.AI;
+using UponHeavyTides.Interaction;
 using UponHeavyTides.Level0;
 using UponHeavyTides.Player;
 
@@ -31,18 +32,25 @@ namespace UponHeavyTides.Level1
         [SerializeField] private Transform hermitCrabObj;
         [SerializeField] private GameObject restoredShellOnHermit;
         [SerializeField] private GameObject goldenShellInMaze;
+        [SerializeField] private GameObject clueTabletObj;
 
         [Header("Maze Entry / Exit")]
         [SerializeField] private Vector3 mazeRespawnPosition = new Vector3(-20f, 1f, -22f);
+        [SerializeField] private Vector3 mazeEntranceArchway = new Vector3(-20f, 2.5f, -19.5f);
 
-        private TextMeshProUGUI objectiveText;
-        private GameObject popupPanel;
-        private TextMeshProUGUI popupTitle;
-        private TextMeshProUGUI popupBody;
-        private GameObject victoryPanel;
+        [Header("UI References (Pre-existing Scene Canvas)")]
+        [SerializeField] private Canvas hudCanvas;
+        [SerializeField] private TextMeshProUGUI objectiveText;
+        [SerializeField] private GameObject popupPanel;
+        [SerializeField] private TextMeshProUGUI popupTitle;
+        [SerializeField] private TextMeshProUGUI popupBody;
+
         private float lastCaughtTime = -10f;
         private float levelStartTime;
         private int catchCounter = 0;
+        private bool hasEnteredMaze = false;
+        private bool isInsideMaze = false;
+        private bool hasExitedMazeWithObjectives = false;
 
         public Level1Stage CurrentStage => currentStage;
         public bool HasFoundShell => hasFoundShell;
@@ -57,7 +65,7 @@ namespace UponHeavyTides.Level1
             }
             Instance = this;
 
-            CreateHUD();
+            EnsureHUD();
             ResetLevelState();
         }
 
@@ -65,7 +73,13 @@ namespace UponHeavyTides.Level1
         {
             ResetLevelState();
             FindSceneReferences();
-            UpdateObjective("Sanctuary: Head right across the sands to speak with the Hermit Crab.");
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayCalmMusic();
+            UpdateObjective("Sanctuary: Speak with the Hermit Crab across the sands.");
+
+            if (hermitCrabObj != null)
+            {
+                ObjectiveMarker.Attach(hermitCrabObj.gameObject, new Vector3(0f, 1.5f, 0f), new Color(1f, 0.75f, 0.2f), "HERMIT CRAB");
+            }
         }
 
         public void ResetLevelState()
@@ -74,11 +88,13 @@ namespace UponHeavyTides.Level1
             hasFoundShell = false;
             hasDiscoveredClue = false;
             hasReturnedShell = false;
+            hasEnteredMaze = false;
+            isInsideMaze = false;
+            hasExitedMazeWithObjectives = false;
             lastCaughtTime = -10f;
             levelStartTime = Time.time;
             catchCounter = 0;
             if (popupPanel != null) popupPanel.SetActive(false);
-            if (victoryPanel != null) victoryPanel.SetActive(false);
         }
 
         public void FindSceneReferences()
@@ -104,6 +120,11 @@ namespace UponHeavyTides.Level1
                 }
             }
 
+            if (clueTabletObj == null)
+            {
+                clueTabletObj = GameObject.Find("ClueTablet") ?? GameObject.Find("Clue_Tablet") ?? GameObject.Find("AltarClue");
+            }
+
             if (hermitDialogue == null && hermitCrabObj != null)
             {
                 hermitDialogue = hermitCrabObj.GetComponent<DialogueTrigger>();
@@ -113,12 +134,9 @@ namespace UponHeavyTides.Level1
                     hermitDialogue.triggerOnEnter = true;
                     hermitDialogue.interactRadius = 4.5f;
                     hermitDialogue.ClearLines();
-                    hermitDialogue.AddLine("Hermit Crab", "Oh, woe is me! Please don't look at me... I'm completely naked and defenseless without my shell!", new Color(1f, 0.55f, 0.3f));
-                    hermitDialogue.AddLine("Crab Companion", "Where is your golden spiral shell, friend? It's dangerous out in the open ocean without your armor!", new Color(1f, 0.75f, 0.3f));
-                    hermitDialogue.AddLine("Hermit Crab", "The barracudas! They ambushed me and chased me out of the kelp forest. My golden shell was knocked loose and dragged deep into that twisted maze to the north!", new Color(1f, 0.55f, 0.3f));
-                    hermitDialogue.AddLine("Hermit Crab", "The ONLY entrance into the maze is through the archway on the left wall! The rest of the ridge is completely blocked by stone!", new Color(1f, 0.55f, 0.3f));
-                    hermitDialogue.AddLine("Hermit Crab", "Watch out for the two barracuda patrol groups! If they catch you, they'll chase you all the way back out! Duck into the 3 glowing kelp hiding zones along the paths to stay out of their sight!", new Color(1f, 0.55f, 0.3f));
-                    hermitDialogue.AddLine("Crab Companion", "Don't you worry, friend! We will sneak in through the left archway, evade the barracudas, and bring your shell back safely!", new Color(1f, 0.75f, 0.3f));
+                    hermitDialogue.AddLine("Hermit Crab", "Help! Barracudas ambushed me and dragged my golden shell into the kelp maze to the north!", new Color(1f, 0.55f, 0.3f));
+                    hermitDialogue.AddLine("Hermit Crab", "Enter through the glowing left archway, and hide inside the glowing kelp groves whenever barracudas swim near!", new Color(1f, 0.55f, 0.3f));
+                    hermitDialogue.AddLine("Crab Companion", "We'll sneak in, recover your shell and the monster clue, and bring your armor right back!", new Color(1f, 0.75f, 0.3f));
 
                     hermitDialogue.onFinishedCallback = OnHermitCrabInitialSpokenTo;
                 }
@@ -127,21 +145,46 @@ namespace UponHeavyTides.Level1
 
         private void Update()
         {
-            // Check if player returned to Hermit Crab with the shell
-            if (hasFoundShell && !hasReturnedShell && hermitCrabObj != null)
+            Transform playerT = PlayerMovement.Instance != null ? PlayerMovement.Instance.transform : null;
+            if (playerT == null) return;
+
+            if (currentStage == Level1Stage.InfiltrateMaze && !hasEnteredMaze)
             {
-                var player = GameObject.FindGameObjectWithTag("Player");
-                if (player != null)
+                float distToArchway = Vector3.Distance(playerT.position, mazeEntranceArchway);
+                if (distToArchway <= 4.0f || playerT.position.z > -18.0f)
                 {
-                    float dist = Vector3.Distance(player.transform.position, hermitCrabObj.position);
-                    if (dist <= 4.5f && DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive)
+                    OnPlayerEnteredMaze();
+                }
+            }
+
+            if (hasEnteredMaze && !hasReturnedShell)
+            {
+                if (!isInsideMaze && playerT.position.z > -18.0f)
+                {
+                    isInsideMaze = true;
+                    UponHeavyTides.Core.GameAudioManager.Instance?.PlaySuspenseMusic();
+                }
+                else if (isInsideMaze && playerT.position.z <= -19.5f)
+                {
+                    isInsideMaze = false;
+                    UponHeavyTides.Core.GameAudioManager.Instance?.PlayCalmMusic();
+
+                    if (hasFoundShell && hasDiscoveredClue && !hasExitedMazeWithObjectives)
                     {
-                        ReturnShellToHermitCrab();
+                        OnExitedMazeWithBothObjectives();
                     }
                 }
             }
 
-            // Check if Objective Complete
+            if (hasFoundShell && hasDiscoveredClue && !hasReturnedShell && hermitCrabObj != null)
+            {
+                float dist = Vector3.Distance(playerT.position, hermitCrabObj.position);
+                if (dist <= 4.5f && DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive)
+                {
+                    ReturnShellToHermitCrab();
+                }
+            }
+
             if (hasReturnedShell)
             {
                 if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)
@@ -170,8 +213,50 @@ namespace UponHeavyTides.Level1
             if (currentStage == Level1Stage.MeetHermitCrab)
             {
                 currentStage = Level1Stage.InfiltrateMaze;
-                UpdateObjective("Kelp Maze: Enter through the left archway, evade barracudas using the 3 hiding zones, and retrieve the Golden Shell & Clue Tablet!");
+                UpdateObjective("Enter the left archway. Hide in the glowing kelp groves to evade barracudas!");
+
+                if (hermitCrabObj != null)
+                {
+                    ObjectiveMarker.Remove(hermitCrabObj.gameObject);
+                }
+
+                ObjectiveMarker.CreateWorldMarker("MazeEntrance", mazeEntranceArchway, new Color(0.2f, 0.9f, 0.8f), "MAZE ENTRANCE");
             }
+        }
+
+        private void OnPlayerEnteredMaze()
+        {
+            hasEnteredMaze = true;
+            isInsideMaze = true;
+            currentStage = Level1Stage.ObjectivesActive;
+            ObjectiveMarker.RemoveWorldMarker("MazeEntrance");
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlaySuspenseMusic();
+
+            if (goldenShellInMaze != null && !hasFoundShell)
+            {
+                ObjectiveMarker.Attach(goldenShellInMaze, new Vector3(0f, 1.2f, 0f), new Color(1f, 0.85f, 0.2f), "GOLDEN SHELL");
+            }
+
+            if (clueTabletObj != null && !hasDiscoveredClue)
+            {
+                ObjectiveMarker.Attach(clueTabletObj, new Vector3(0f, 1.8f, 0f), new Color(0.2f, 0.9f, 1f), "CLUE TABLET");
+            }
+
+            UpdateObjective("Hide in the glowing kelp groves to evade barracudas! Collect the Golden Shell and Clue Tablet.");
+        }
+
+        private void OnExitedMazeWithBothObjectives()
+        {
+            hasExitedMazeWithObjectives = true;
+            currentStage = Level1Stage.ReturnToHermitCrab;
+            ObjectiveMarker.RemoveWorldMarker("MazeExit");
+
+            if (hermitCrabObj != null)
+            {
+                ObjectiveMarker.Attach(hermitCrabObj.gameObject, new Vector3(0f, 1.5f, 0f), new Color(1f, 0.75f, 0.2f), "HERMIT CRAB");
+            }
+
+            UpdateObjective("Return the Golden Shell to the Hermit Crab!");
         }
 
         public void OnPlayerCaughtByBarracuda()
@@ -182,17 +267,14 @@ namespace UponHeavyTides.Level1
             catchCounter++;
             UGS_Analytics.RecordPlayerCaught(catchCounter);
 
-            // Teleport player back outside the left archway
-            var player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null)
+            if (PlayerMovement.Instance != null)
             {
-                var cc = player.GetComponent<CharacterController>();
+                var cc = PlayerMovement.Instance.GetComponent<CharacterController>();
                 if (cc != null) cc.enabled = false;
-                player.transform.position = mazeRespawnPosition;
+                PlayerMovement.Instance.transform.position = mazeRespawnPosition;
                 if (cc != null) cc.enabled = true;
             }
 
-            // Teleport Crab companion
             var crab = GameObject.Find("Crab");
             if (crab != null)
             {
@@ -208,56 +290,55 @@ namespace UponHeavyTides.Level1
                 }
             }
 
-            // Reset all barracudas to their starting patrol points
             var barracudas = Object.FindObjectsByType<BarracudaAI>(FindObjectsSortMode.None);
             foreach (var b in barracudas)
             {
                 if (b != null) b.ResetToPatrol();
             }
 
-            // Drop shell if player had collected it!
+            isInsideMaze = false;
+            hasExitedMazeWithObjectives = false;
+            ObjectiveMarker.RemoveWorldMarker("MazeExit");
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayCalmMusic();
+
             bool droppedShell = false;
             if (hasFoundShell && !hasReturnedShell)
             {
                 hasFoundShell = false;
                 droppedShell = true;
 
+                if (hermitCrabObj != null)
+                {
+                    ObjectiveMarker.Remove(hermitCrabObj.gameObject);
+                }
+
+                if (goldenShellInMaze == null)
+                {
+                    FindSceneReferences();
+                }
                 if (goldenShellInMaze != null)
                 {
                     goldenShellInMaze.SetActive(true);
                     var trig = goldenShellInMaze.GetComponent<Level1ObjectiveTrigger>();
                     if (trig != null) trig.ResetTrigger();
-                }
-                else
-                {
-                    var chamber = GameObject.Find("LostGoldenShellObjective") ?? GameObject.Find("Objective_LostGoldenShell");
-                    if (chamber != null)
-                    {
-                        var shellChild = chamber.transform.Find("GoldenShell") ?? chamber.transform.Find("Hermit_Golden_Shell");
-                        if (shellChild != null)
-                        {
-                            goldenShellInMaze = shellChild.gameObject;
-                            goldenShellInMaze.SetActive(true);
-                            goldenShellInMaze.GetComponent<Level1ObjectiveTrigger>()?.ResetTrigger();
-                        }
-                    }
+
+                    ObjectiveMarker.Attach(goldenShellInMaze, new Vector3(0f, 1.2f, 0f), new Color(1f, 0.85f, 0.2f), "GOLDEN SHELL");
                 }
             }
 
-            // Alert dialogue from Crab
             if (DialogueManager.Instance != null)
             {
                 if (droppedShell)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Watch out! That barracuda knocked the golden shell right out of your grip and dragged it back to the pedestal in the maze! Let's sneak back in and retrieve it again!",
+                        "The barracuda knocked the Golden Shell back to the pedestal! Duck into the glowing kelp groves to hide and try again.",
                         "Crab Companion"
                     );
                 }
                 else
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Watch out! That barracuda spotted us and chased us right out of the maze! Let's sneak back in through the left archway and duck into the glowing kelp groves when they swim near!",
+                        "A barracuda spotted us! Sneak back through the left archway and hide in the glowing kelp groves when they swim near.",
                         "Crab Companion"
                     );
                 }
@@ -265,20 +346,12 @@ namespace UponHeavyTides.Level1
 
             if (droppedShell)
             {
-                if (hasDiscoveredClue)
-                {
-                    currentStage = Level1Stage.ObjectivesActive;
-                    UpdateObjective("Shell Lost! Retrieve the Lost Golden Shell again from the central pedestal.");
-                }
-                else
-                {
-                    currentStage = Level1Stage.InfiltrateMaze;
-                    UpdateObjective("Shell Lost! Infiltrate the maze to retrieve the Golden Shell and find the Clue Tablet.");
-                }
+                currentStage = Level1Stage.ObjectivesActive;
+                UpdateObjective("Shell Lost! Hide in glowing kelp groves and retrieve the Golden Shell again.");
             }
             else
             {
-                UpdateObjective("Evade the barracudas! Enter through the left archway and use the 3 glowing hiding zones.");
+                UpdateObjective("Hide in glowing kelp groves to evade barracudas! Enter through the left archway.");
             }
         }
 
@@ -286,15 +359,21 @@ namespace UponHeavyTides.Level1
         {
             if (hasFoundShell) return;
             hasFoundShell = true;
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayCollectSFX();
+
+            if (goldenShellInMaze != null)
+            {
+                ObjectiveMarker.Remove(goldenShellInMaze);
+            }
 
             if (hasDiscoveredClue)
             {
-                currentStage = Level1Stage.ReturnToHermitCrab;
-                UpdateObjective("Both Objectives Complete! Exit through the left archway and return the shell to the Hermit Crab!");
+                ObjectiveMarker.CreateWorldMarker("MazeExit", mazeEntranceArchway, new Color(0.2f, 1f, 0.7f), "MAZE EXIT");
+                UpdateObjective("Both Objectives Complete! Head to the glowing Maze Exit archway.");
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "You got the Golden Shell! We now have both the shell and the second monster clue! Let's exit through the left archway and bring the shell back to the Hermit Crab!",
+                        "Got the Golden Shell! We have both the shell and the clueâ€”let's head out the maze exit to the Hermit Crab!",
                         "Crab Companion"
                     );
                 }
@@ -302,11 +381,11 @@ namespace UponHeavyTides.Level1
             else
             {
                 currentStage = Level1Stage.ObjectivesActive;
-                UpdateObjective("Golden Shell Retrieved! Find the Monster Clue Tablet at the far northern altar.");
+                UpdateObjective("Golden Shell Retrieved! Hide in glowing groves and find the Clue Tablet to the north.");
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "You found the Hermit Crab's golden shell! Now head north to discover the monster clue carved upon the altar!",
+                        "Got the Golden Shell! Now head north to inspect the monster clue at the altar.",
                         "Crab Companion"
                     );
                 }
@@ -317,8 +396,13 @@ namespace UponHeavyTides.Level1
         {
             if (hasDiscoveredClue) return;
             hasDiscoveredClue = true;
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayClueRevealSFX();
 
-            // Clue finding matches Level 0: no popup green box panel
+            if (clueTabletObj != null)
+            {
+                ObjectiveMarker.Remove(clueTabletObj);
+            }
+
             if (popupPanel != null)
             {
                 popupPanel.SetActive(false);
@@ -326,12 +410,12 @@ namespace UponHeavyTides.Level1
 
             if (hasFoundShell)
             {
-                currentStage = Level1Stage.ReturnToHermitCrab;
-                UpdateObjective("<color=#00FFCC>Clue Recorded!</color> Both Objectives Complete! Return the shell to the Hermit Crab!");
+                ObjectiveMarker.CreateWorldMarker("MazeExit", mazeEntranceArchway, new Color(0.2f, 1f, 0.7f), "MAZE EXIT");
+                UpdateObjective("<color=#00FFCC>Clue Recorded!</color> Head to the glowing Maze Exit archway.");
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "The second clue has been recorded in your journal! And you already have the golden shell! Let's exit through the left archway and return the shell to our friend!",
+                        "Clue recorded! We already have the shellâ€”let's exit the maze and return it to the Hermit Crab!",
                         "Crab Companion"
                     );
                 }
@@ -339,31 +423,31 @@ namespace UponHeavyTides.Level1
             else
             {
                 currentStage = Level1Stage.ObjectivesActive;
-                UpdateObjective("<color=#00FFCC>Clue Recorded!</color> Retrieve the Lost Golden Shell from the central chamber.");
+                UpdateObjective("<color=#00FFCC>Clue Recorded!</color> Hide in glowing groves and retrieve the Golden Shell.");
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Look at that carved mark! The beast has a colossal beak! Now let's retrieve the golden shell from the central chamber!",
+                        "Look at that carved markâ€”the beast has a colossal beak! Now let's grab the Golden Shell from the central chamber.",
                         "Crab Companion"
                     );
                 }
             }
         }
 
-        private void HidePopupPanel()
-        {
-            if (popupPanel != null) popupPanel.SetActive(false);
-        }
-
         private void ReturnShellToHermitCrab()
         {
             hasReturnedShell = true;
             currentStage = Level1Stage.LevelComplete;
+            UponHeavyTides.Core.GameAudioManager.Instance?.PlayShellReturnSFX();
+
+            if (hermitCrabObj != null)
+            {
+                ObjectiveMarker.Remove(hermitCrabObj.gameObject);
+            }
 
             float duration = Time.time - levelStartTime;
             UGS_Analytics.RecordTimeToCompletion(duration);
 
-            // Restore shell on Hermit Crab model if present
             if (restoredShellOnHermit != null)
             {
                 restoredShellOnHermit.SetActive(true);
@@ -379,19 +463,19 @@ namespace UponHeavyTides.Level1
                     {
                         speakerName = "Hermit Crab",
                         speakerColor = new Color(1f, 0.55f, 0.3f),
-                        text = "My golden spiral shell! You actually sneaked into the maze, survived the predators, and brought it back! I can finally wear my armor again!"
+                        text = "My golden shell! You survived the maze and brought it back!"
                     },
                     new DialogueLine
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.75f, 0.3f),
-                        text = "We're happy to help, friend! We also uncovered the monster's second clue—it possesses a massive razor-sharp beak that crushed these waters."
+                        text = "We also found the second clueâ€”the beast has a colossal razor-sharp beak."
                     },
                     new DialogueLine
                     {
                         speakerName = "Hermit Crab",
                         speakerColor = new Color(1f, 0.55f, 0.3f),
-                        text = "You are true heroes of the shallows! Thank you, brave travelers! The journey ahead is perilous, but your courage is unmatched!"
+                        text = "Thank you, heroes of the shallows! Safe travels ahead!"
                     }
                 }, () =>
                 {
@@ -400,20 +484,36 @@ namespace UponHeavyTides.Level1
             }
         }
 
-        private void CreateHUD()
+        private void EnsureHUD()
         {
+            if (objectiveText != null) return;
+
+            Canvas existingCanvas = FindFirstObjectByType<Canvas>();
+            if (existingCanvas != null)
+            {
+                hudCanvas = existingCanvas;
+                var tmpTexts = existingCanvas.GetComponentsInChildren<TextMeshProUGUI>(true);
+                foreach (var t in tmpTexts)
+                {
+                    if (t.name.Contains("Objective") && objectiveText == null)
+                    {
+                        objectiveText = t;
+                        return;
+                    }
+                }
+            }
+
             GameObject hudCanvasObj = new GameObject("Level1_HUD_Canvas");
             hudCanvasObj.transform.SetParent(transform);
-            Canvas canvas = hudCanvasObj.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 50;
+            hudCanvas = hudCanvasObj.AddComponent<Canvas>();
+            hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            hudCanvas.sortingOrder = 50;
 
             var scaler = hudCanvasObj.AddComponent<UnityEngine.UI.CanvasScaler>();
             scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             hudCanvasObj.AddComponent<UnityEngine.UI.GraphicRaycaster>();
 
-            // Objective
             GameObject bannerObj = new GameObject("ObjectiveBanner");
             bannerObj.transform.SetParent(hudCanvasObj.transform, false);
             RectTransform bannerRect = bannerObj.AddComponent<RectTransform>();
@@ -438,49 +538,6 @@ namespace UponHeavyTides.Level1
             objectiveText.fontStyle = FontStyles.Bold;
             objectiveText.color = Color.white;
             objectiveText.alignment = TextAlignmentOptions.Center;
-
-            // Clue Popup
-            popupPanel = new GameObject("CluePopupPanel");
-            popupPanel.transform.SetParent(hudCanvasObj.transform, false);
-            RectTransform cpRect = popupPanel.AddComponent<RectTransform>();
-            cpRect.anchorMin = new Vector2(0.25f, 0.65f);
-            cpRect.anchorMax = new Vector2(0.75f, 0.85f);
-            cpRect.offsetMin = Vector2.zero;
-            cpRect.offsetMax = Vector2.zero;
-            var cpBg = popupPanel.AddComponent<UnityEngine.UI.Image>();
-            cpBg.color = new Color(0.05f, 0.25f, 0.22f, 0.92f);
-
-            GameObject cpTitleObj = new GameObject("ClueTitle");
-            cpTitleObj.transform.SetParent(popupPanel.transform, false);
-            RectTransform cptRect = cpTitleObj.AddComponent<RectTransform>();
-            cptRect.anchorMin = new Vector2(0.05f, 0.60f);
-            cptRect.anchorMax = new Vector2(0.95f, 0.92f);
-            cptRect.offsetMin = Vector2.zero;
-            cptRect.offsetMax = Vector2.zero;
-            popupTitle = cpTitleObj.AddComponent<TextMeshProUGUI>();
-            popupTitle.fontSize = 24;
-            popupTitle.fontStyle = FontStyles.Bold;
-            popupTitle.color = new Color(0.3f, 1f, 0.8f);
-            popupTitle.alignment = TextAlignmentOptions.Center;
-            popupTitle.text = "CLUE RECORDED";
-
-            GameObject cpBodyObj = new GameObject("ClueBody");
-            cpBodyObj.transform.SetParent(popupPanel.transform, false);
-            RectTransform cpbRect = cpBodyObj.AddComponent<RectTransform>();
-            cpbRect.anchorMin = new Vector2(0.05f, 0.10f);
-            cpbRect.anchorMax = new Vector2(0.95f, 0.58f);
-            cpbRect.offsetMin = Vector2.zero;
-            cpbRect.offsetMax = Vector2.zero;
-            popupBody = cpBodyObj.AddComponent<TextMeshProUGUI>();
-            popupBody.fontSize = 18;
-            popupBody.color = Color.white;
-            popupBody.alignment = TextAlignmentOptions.Center;
-            popupBody.text = "...";
-
-            popupPanel.SetActive(false);
-
-            
-            victoryPanel = null;
         }
     }
 }

@@ -6,36 +6,60 @@ namespace UponHeavyTides.Player
     [RequireComponent(typeof(CharacterController))]
     public class PlayerMovement : MonoBehaviour
     {
+        public static PlayerMovement Instance { get; private set; }
+
         [Header("Movement")]
         [SerializeField] private float movingSpeed = 7.0f;
         [SerializeField] private float acceleration = 18f;
-        [SerializeField] private float rotationSpeed = 10f;
+        [SerializeField] private float rotationSpeed = 12f;
 
         [Header("Jump")]
         [SerializeField] private float jumpHeight = 1.3f;
         [SerializeField] private float gravity = -20f;
 
+        [Header("Camera Reference")]
+        [SerializeField] private Camera playerCamera;
+
+        [Header("Animation")]
+        [SerializeField] private Animator animator;
+
         private CharacterController characterController;
         private PlayerInputReader input;
         private Vector3 horizontalVelocity;
         private float verticalVelocity;
-        private Camera mainCamera;
         private Vector3 spawnPosition;
 
         private void Awake()
         {
+            if (Instance != null && Instance != this)
+            {
+                Destroy(this);
+                return;
+            }
+            Instance = this;
+
             characterController = GetComponent<CharacterController>();
             input = GetComponent<PlayerInputReader>();
-            mainCamera = Camera.main;
+            if (animator == null) animator = GetComponentInChildren<Animator>();
+            if (playerCamera == null) playerCamera = Camera.main;
             spawnPosition = transform.position;
+
+            if (GetComponent<UponHeavyTides.Interaction.ObjectiveGuidePointer>() == null)
+            {
+                gameObject.AddComponent<UponHeavyTides.Interaction.ObjectiveGuidePointer>();
+            }
+            if (GetComponent<UponHeavyTides.Interaction.ControlsHUD>() == null)
+            {
+                gameObject.AddComponent<UponHeavyTides.Interaction.ControlsHUD>();
+            }
         }
 
         private void Start()
         {
             spawnPosition = transform.position;
-            if (mainCamera == null)
+            if (playerCamera == null)
             {
-                mainCamera = Camera.main;
+                playerCamera = Camera.main;
             }
         }
 
@@ -43,7 +67,6 @@ namespace UponHeavyTides.Player
         {
             if (characterController == null) return;
 
-            // Safety respawn if falling into the void
             if (transform.position.y < -15f)
             {
                 characterController.enabled = false;
@@ -58,6 +81,12 @@ namespace UponHeavyTides.Player
             ApplyVerticalMovement();
             characterController.Move((horizontalVelocity + Vector3.up * verticalVelocity) * Time.deltaTime);
             RotateTowardsMovement();
+
+            if (animator != null)
+            {
+                animator.SetFloat("Speed", horizontalVelocity.magnitude);
+                animator.SetBool("IsGrounded", characterController.isGrounded);
+            }
         }
 
         private void ApplyHorizontalMovement()
@@ -65,17 +94,16 @@ namespace UponHeavyTides.Player
             float horizontal = 0f;
             float vertical = 0f;
 
-            // Use New Input System Keyboard directly
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                if (keyboard.upArrowKey.isPressed || keyboard.wKey.isPressed) vertical += 1f;
-                if (keyboard.downArrowKey.isPressed || keyboard.sKey.isPressed) vertical -= 1f;
-                if (keyboard.leftArrowKey.isPressed) horizontal -= 1f;
-                if (keyboard.rightArrowKey.isPressed) horizontal += 1f;
+                if (keyboard.wKey.isPressed || keyboard.upArrowKey.isPressed) vertical += 1f;
+                if (keyboard.sKey.isPressed || keyboard.downArrowKey.isPressed) vertical -= 1f;
+
+                if (keyboard.aKey.isPressed || keyboard.leftArrowKey.isPressed) horizontal -= 1f;
+                if (keyboard.dKey.isPressed || keyboard.rightArrowKey.isPressed) horizontal += 1f;
             }
 
-            // Also check PlayerInputReader if configured
             if (input != null)
             {
                 try
@@ -89,21 +117,19 @@ namespace UponHeavyTides.Player
                 }
                 catch
                 {
-                    // Safe fallback
                 }
             }
 
             Vector2 inputDir = Vector2.ClampMagnitude(new Vector2(horizontal, vertical), 1f);
 
-            // Movement relative to Camera orientation
             Vector3 camForward = Vector3.forward;
             Vector3 camRight = Vector3.right;
 
-            if (mainCamera == null) mainCamera = Camera.main;
-            if (mainCamera != null)
+            if (playerCamera == null) playerCamera = Camera.main;
+            if (playerCamera != null)
             {
-                camForward = mainCamera.transform.forward;
-                camRight = mainCamera.transform.right;
+                camForward = playerCamera.transform.forward;
+                camRight = playerCamera.transform.right;
                 camForward.y = 0f;
                 camRight.y = 0f;
                 camForward.Normalize();
@@ -131,7 +157,6 @@ namespace UponHeavyTides.Player
                 }
                 catch
                 {
-                    // Safe fallback
                 }
             }
 
@@ -143,6 +168,8 @@ namespace UponHeavyTides.Player
             if (characterController.isGrounded && jumpPressed)
             {
                 verticalVelocity = Mathf.Sqrt(jumpHeight * -2f * gravity);
+                if (animator != null) animator.SetTrigger("Jump");
+                UponHeavyTides.Core.GameAudioManager.Instance?.PlayJumpSFX();
             }
 
             verticalVelocity += gravity * Time.deltaTime;

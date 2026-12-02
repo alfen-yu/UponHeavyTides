@@ -3,8 +3,6 @@ using UnityEngine;
 namespace UponHeavyTides.Level0
 {
    
-    /// Stores collectibles count, whether the elder turtle was met, and whether the clue was discovered.
-    
     public static class Level0Save
     {
         private const string KeyCollectibles = "Level0_Collectibles";

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.InputSystem;
+using UponHeavyTides.Player;
 
 namespace UponHeavyTides.Level0
 {
@@ -28,22 +29,25 @@ namespace UponHeavyTides.Level0
 
         private void Start()
         {
-            var p = GameObject.FindGameObjectWithTag("Player");
-            if (p != null) playerTransform = p.transform;
+            if (PlayerMovement.Instance != null)
+            {
+                playerTransform = PlayerMovement.Instance.transform;
+            }
         }
 
         private void Update()
         {
             if (hasTriggered && triggerOnlyOnce) return;
 
-            // Prevent re-triggering immediately when another dialogue just ended
             if (Time.time < lastDialogueEndTime + 0.8f) return;
 
             if (playerTransform == null)
             {
-                var p = GameObject.FindGameObjectWithTag("Player");
-                if (p != null) playerTransform = p.transform;
-                if (playerTransform == null) return;
+                if (PlayerMovement.Instance != null)
+                {
+                    playerTransform = PlayerMovement.Instance.transform;
+                }
+                else return;
             }
 
             float dist = Vector3.Distance(transform.position, playerTransform.position);
@@ -99,7 +103,6 @@ namespace UponHeavyTides.Level0
                     onDialogueFinished?.Invoke();
                     onFinishedCallback?.Invoke();
 
-                    // Direct progression safety call
                     if (name == "Crab")
                     {
                         Level0StoryFlow.Instance?.OnCrabIntroFinished();

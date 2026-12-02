@@ -1,5 +1,6 @@
 using UnityEngine;
 using System.Collections.Generic;
+using UponHeavyTides.Player;
 
 namespace UponHeavyTides.Level0
 {
@@ -39,20 +40,17 @@ namespace UponHeavyTides.Level0
         {
             if (hasDiscovered) return;
 
-            // Only allow clue discovery if the story has progressed to exploration
             if (Level0StoryFlow.Instance != null && Level0StoryFlow.Instance.CurrentStage < Level0StoryFlow.StoryStage.ExplorationTutorial)
             {
                 return;
             }
 
-            // The player must be near the gateway to discover the clue
-            var player = GameObject.FindGameObjectWithTag("Player");
+            var player = PlayerMovement.Instance;
             if (player == null || Vector3.Distance(transform.position, player.transform.position) > 10f)
             {
                 return;
             }
 
-            // Boulder Movement
             if (boulderFound && blockingBoulder != null)
             {
                 float distMoved = Vector3.Distance(blockingBoulder.position, initialBoulderPos);
@@ -88,7 +86,6 @@ namespace UponHeavyTides.Level0
                 float distMoved = Vector3.Distance(blockingBoulder.position, initialBoulderPos);
                 if (distMoved < requiredClearDistance)
                 {
-                    // Boulder still blocking the carving
                     if (DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive)
                     {
                         DialogueManager.Instance.StartDialogue(
