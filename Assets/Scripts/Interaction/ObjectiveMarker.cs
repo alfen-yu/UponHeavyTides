@@ -82,7 +82,7 @@ namespace UponHeavyTides.Interaction
             arrowObj.transform.SetParent(visualRoot.transform, false);
             arrowObj.transform.localPosition = Vector3.zero;
             arrowText = arrowObj.AddComponent<TextMeshPro>();
-            arrowText.text = "â–¼";
+            arrowText.text = "\u25BC";
             arrowText.fontSize = 6.0f;
             arrowText.alignment = TextAlignmentOptions.Center;
             Color fadedArrowCol = markerColor;

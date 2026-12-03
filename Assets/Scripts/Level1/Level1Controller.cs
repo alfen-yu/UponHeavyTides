@@ -373,7 +373,7 @@ namespace UponHeavyTides.Level1
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Got the Golden Shell! We have both the shell and the clueâ€”let's head out the maze exit to the Hermit Crab!",
+                        "Got the Golden Shell! We have both the shell and the clue - let's head out the maze exit to the Hermit Crab!",
                         "Crab Companion"
                     );
                 }
@@ -415,7 +415,7 @@ namespace UponHeavyTides.Level1
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Clue recorded! We already have the shellâ€”let's exit the maze and return it to the Hermit Crab!",
+                        "Clue recorded! We already have the shell - let's exit the maze and return it to the Hermit Crab!",
                         "Crab Companion"
                     );
                 }
@@ -427,7 +427,7 @@ namespace UponHeavyTides.Level1
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Look at that carved markâ€”the beast has a colossal beak! Now let's grab the Golden Shell from the central chamber.",
+                        "Look at that carved mark - the beast has a colossal beak! Now let's grab the Golden Shell from the central chamber.",
                         "Crab Companion"
                     );
                 }
@@ -469,7 +469,7 @@ namespace UponHeavyTides.Level1
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.75f, 0.3f),
-                        text = "We also found the second clueâ€”the beast has a colossal razor-sharp beak."
+                        text = "We also found the second clue - the beast has a colossal razor-sharp beak."
                     },
                     new DialogueLine
                     {

@@ -48,7 +48,7 @@ namespace UponHeavyTides.Interaction
             textObj.transform.localPosition = Vector3.zero;
 
             arrow3DText = textObj.AddComponent<TextMeshPro>();
-            arrow3DText.text = "âž¤";
+            arrow3DText.text = "\u25BA";
             arrow3DText.fontSize = 4.5f;
             arrow3DText.fontStyle = FontStyles.Bold;
             arrow3DText.alignment = TextAlignmentOptions.Center;
@@ -139,18 +139,18 @@ namespace UponHeavyTides.Interaction
                 string arrowSymbol;
                 if (Mathf.Abs(angle) < 25f)
                 {
-                    arrowSymbol = "â–² Ahead";
+                    arrowSymbol = "\u25B2 Ahead";
                 }
                 else if (angle < -25f)
                 {
-                    arrowSymbol = "â—„ Look Left";
+                    arrowSymbol = "\u25C4 Look Left";
                 }
                 else
                 {
-                    arrowSymbol = "Look Right â–º";
+                    arrowSymbol = "Look Right \u25BA";
                 }
 
-                hudGuideText.text = $"<color=#FFD700>â—ˆ {arrowSymbol} ({Mathf.RoundToInt(distance)}m)</color>";
+                hudGuideText.text = $"<color=#FFD700>{arrowSymbol} ({Mathf.RoundToInt(distance)}m)</color>";
             }
         }
     }
