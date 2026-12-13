@@ -159,6 +159,16 @@ namespace UponHeavyTides.Core
             PlaySFX(shellReturnSfxClip, 0.9f);
         }
 
+        public void PlayMusicClip(AudioClip clip)
+        {
+            PlayBGM(clip);
+        }
+
+        public void PlaySFXClip(AudioClip clip, float scale = 1f)
+        {
+            PlaySFX(clip, scale);
+        }
+
         private void PlaySFX(AudioClip clip, float scale = 1f)
         {
             if (clip == null || sfxSource == null) return;

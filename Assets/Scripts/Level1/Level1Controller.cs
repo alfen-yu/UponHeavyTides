@@ -439,6 +439,8 @@ namespace UponHeavyTides.Level1
             hasReturnedShell = true;
             currentStage = Level1Stage.LevelComplete;
             UponHeavyTides.Core.GameAudioManager.Instance?.PlayShellReturnSFX();
+            UponHeavyTides.Core.GameState.HasHelpedHermitCrab = true;
+            UponHeavyTides.Core.GameState.HasShellShield = true;
 
             if (hermitCrabObj != null)
             {
@@ -479,7 +481,8 @@ namespace UponHeavyTides.Level1
                     }
                 }, () =>
                 {
-                    UpdateObjective("<color=#00FFCC>Objective Complete</color>");
+                    UpdateObjective("<color=#00FFCC>Objective Complete</color> Entering the Coral Reef...");
+                    UnityEngine.SceneManagement.SceneManager.LoadScene("Level2");
                 });
             }
         }

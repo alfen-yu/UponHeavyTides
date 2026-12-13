@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.UI;
 using TMPro;
 
 namespace UponHeavyTides.Interaction
@@ -11,9 +12,12 @@ namespace UponHeavyTides.Interaction
         [SerializeField] private float tempShowDuration = 3.0f;
 
         private GameObject panelObj;
+        private Image panelBg;
+        private Outline panelGlowOutline;
         private TextMeshProUGUI controlsText;
         private float hideTimer = -1f;
         private bool isTutorialVisible = false;
+        private bool isCombatGlowActive = false;
 
         private void Awake()
         {
@@ -47,12 +51,21 @@ namespace UponHeavyTides.Interaction
                 ShowTemporarily(tempShowDuration);
             }
 
+            if (isCombatGlowActive && panelGlowOutline != null)
+            {
+                float pulse = 0.55f + 0.45f * Mathf.PingPong(Time.time * 3.0f, 1f);
+                panelGlowOutline.effectColor = new Color(0.1f, 0.95f, 1f, pulse);
+            }
+
             if (!isTutorialVisible && hideTimer > 0f)
             {
                 hideTimer -= Time.deltaTime;
                 if (hideTimer <= 0f)
                 {
                     hideTimer = -1f;
+                    isCombatGlowActive = false;
+                    if (panelGlowOutline != null) panelGlowOutline.enabled = false;
+                    if (panelBg != null) panelBg.color = new Color(0.02f, 0.08f, 0.12f, 0.82f);
                     SetVisible(false);
                 }
             }
@@ -61,13 +74,16 @@ namespace UponHeavyTides.Interaction
         public void ShowPersistentTutorial()
         {
             isTutorialVisible = true;
+            isCombatGlowActive = false;
             hideTimer = -1f;
+            SetStandardText();
             SetVisible(true);
         }
 
         public void HideAfterTutorial()
         {
             isTutorialVisible = false;
+            isCombatGlowActive = false;
             hideTimer = -1f;
             SetVisible(false);
         }
@@ -75,8 +91,48 @@ namespace UponHeavyTides.Interaction
         public void ShowTemporarily(float duration = 3.0f)
         {
             isTutorialVisible = false;
-            hideTimer = duration;
+            hideTimer = Mathf.Max(hideTimer, duration);
             SetVisible(true);
+        }
+
+        public void ShowCombatControls(bool powerStrikeUnlocked, float duration = 35f)
+        {
+            isTutorialVisible = false;
+            isCombatGlowActive = true;
+            hideTimer = Mathf.Max(30f, duration);
+
+            if (panelBg != null) panelBg.color = new Color(0.04f, 0.18f, 0.24f, 0.92f);
+            if (panelGlowOutline != null) panelGlowOutline.enabled = true;
+
+            if (controlsText != null)
+            {
+                string key4 = powerStrikeUnlocked
+                    ? "<color=#00FF99>[4] Power Strike (Unlocked!)</color>\n"
+                    : "<color=#778899>[4] Power Strike (Locked)</color>\n";
+
+                controlsText.text =
+                    "<color=#00FFCC><b>COMBAT CONTROLS</b></color>\n" +
+                    "<color=#FFD700>[1]</color> Punch (20 dmg)\n" +
+                    "<color=#FFD700>[2]</color> Shield (Hold)\n" +
+                    "<color=#FFD700>[3]</color> Dodge & Roll\n" +
+                    key4 +
+                    "<color=#FFD700>[5]</color> Kick (40 dmg)\n" +
+                    "<color=#A0D8EF>[H]</color> Toggle Controls";
+            }
+
+            SetVisible(true);
+        }
+
+        private void SetStandardText()
+        {
+            if (controlsText == null) return;
+            controlsText.text =
+                "<color=#00FFCC><b>CONTROLS</b></color>\n" +
+                "<color=#FFD700>[WASD / Arrows]</color> Move\n" +
+                "<color=#FFD700>[Mouse]</color> Look Around\n" +
+                "<color=#FFD700>[Space]</color> Jump\n" +
+                "<color=#FFD700>[E]</color> Talk / Continue\n" +
+                "<color=#A0D8EF>[H]</color> Toggle Controls (3s)";
         }
 
         private void SetVisible(bool visible)
@@ -95,21 +151,26 @@ namespace UponHeavyTides.Interaction
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 55;
 
-            var scaler = canvasObj.AddComponent<UnityEngine.UI.CanvasScaler>();
-            scaler.uiScaleMode = UnityEngine.UI.CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            var scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
-            canvasObj.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+            canvasObj.AddComponent<GraphicRaycaster>();
 
             panelObj = new GameObject("ControlsPanel");
             panelObj.transform.SetParent(canvasObj.transform, false);
             RectTransform rect = panelObj.AddComponent<RectTransform>();
-            rect.anchorMin = new Vector2(0.02f, 0.62f);
-            rect.anchorMax = new Vector2(0.22f, 0.87f);
+            rect.anchorMin = new Vector2(0.02f, 0.60f);
+            rect.anchorMax = new Vector2(0.24f, 0.87f);
             rect.offsetMin = Vector2.zero;
             rect.offsetMax = Vector2.zero;
 
-            var bg = panelObj.AddComponent<UnityEngine.UI.Image>();
-            bg.color = new Color(0.02f, 0.08f, 0.12f, 0.82f);
+            panelBg = panelObj.AddComponent<Image>();
+            panelBg.color = new Color(0.02f, 0.08f, 0.12f, 0.82f);
+
+            panelGlowOutline = panelObj.AddComponent<Outline>();
+            panelGlowOutline.effectColor = new Color(0.1f, 0.95f, 1f, 0.9f);
+            panelGlowOutline.effectDistance = new Vector2(4f, 4f);
+            panelGlowOutline.enabled = false;
 
             GameObject textObj = new GameObject("ControlsText");
             textObj.transform.SetParent(panelObj.transform, false);
@@ -123,13 +184,7 @@ namespace UponHeavyTides.Interaction
             controlsText.fontSize = 18;
             controlsText.color = Color.white;
             controlsText.alignment = TextAlignmentOptions.TopLeft;
-            controlsText.text =
-                "<color=#00FFCC><b>CONTROLS</b></color>\n" +
-                "<color=#FFD700>[WASD / Arrows]</color> Move\n" +
-                "<color=#FFD700>[Mouse]</color> Look Around\n" +
-                "<color=#FFD700>[Space]</color> Jump\n" +
-                "<color=#FFD700>[E]</color> Talk / Continue\n" +
-                "<color=#A0D8EF>[H]</color> Toggle Controls (3s)";
+            SetStandardText();
         }
     }
 }
