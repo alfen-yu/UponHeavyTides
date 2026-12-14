@@ -80,6 +80,7 @@ namespace UponHeavyTides.Level0
 
         private void OnTriggerEnter(Collider other)
         {
+            if (!enabled) return;
             if (hasTriggered && triggerOnlyOnce) return;
             if (!triggerOnEnter) return;
             if (Time.time < lastDialogueEndTime + 0.8f) return;
@@ -92,6 +93,7 @@ namespace UponHeavyTides.Level0
 
         public void TriggerDialogue()
         {
+            if (!enabled) return;
             if (hasTriggered && triggerOnlyOnce) return;
             hasTriggered = true;
 

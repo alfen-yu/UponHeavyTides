@@ -138,6 +138,7 @@ namespace UponHeavyTides.Level0
                 turtleDialogue.onFinishedCallback = OnTurtleDialogueFinished;
                 turtleDialogue.onDialogueFinished.RemoveAllListeners();
                 turtleDialogue.onDialogueFinished.AddListener(OnTurtleDialogueFinished);
+                turtleDialogue.enabled = false;
             }
 
             if (fishDialogue != null)
@@ -152,6 +153,7 @@ namespace UponHeavyTides.Level0
                 fishDialogue.onFinishedCallback = OnFishDialogueFinished;
                 fishDialogue.onDialogueFinished.RemoveAllListeners();
                 fishDialogue.onDialogueFinished.AddListener(OnFishDialogueFinished);
+                fishDialogue.enabled = false;
             }
         }
 
@@ -190,6 +192,7 @@ namespace UponHeavyTides.Level0
 
             if (turtleDialogue != null)
             {
+                turtleDialogue.enabled = true;
                 ObjectiveMarker.Attach(turtleDialogue.gameObject, new Vector3(0f, 2.5f, 0f), new Color(0.35f, 0.85f, 0.75f), "ELDER TURTLE");
             }
 
@@ -239,6 +242,7 @@ namespace UponHeavyTides.Level0
 
             if (fishDialogue != null)
             {
+                fishDialogue.enabled = true;
                 ObjectiveMarker.Attach(fishDialogue.gameObject, new Vector3(0f, 2.0f, 0f), new Color(0.4f, 0.85f, 1f), "FISH SCHOOL");
             }
         }
@@ -274,6 +278,12 @@ namespace UponHeavyTides.Level0
             if (boulderObj != null)
             {
                 ObjectiveMarker.Remove(boulderObj);
+            }
+
+            UponHeavyTides.Interaction.ScenePortalTunnel.UnlockAllInScene();
+            if (Level0Controller.Instance != null)
+            {
+                Level0Controller.Instance.UpdateObjective("Level Complete! Enter the glowing tunnel to reach the Kelp Maze.");
             }
         }
     }

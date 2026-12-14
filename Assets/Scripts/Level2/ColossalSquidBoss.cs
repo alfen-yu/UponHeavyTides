@@ -17,44 +17,41 @@ namespace UponHeavyTides.Level2
             TentacleWindup,
             TentacleSlam,
             BlindedStunned,
+            CutscenePaused,
+            DyingErratic,
             Defeated
         }
 
         [Header("Stats")]
-        [SerializeField] private float maxHp = 260f;
-        [SerializeField] private float moveSpeed = 3.8f;
+        [SerializeField] private float maxHp = 500f;
+        [SerializeField] private float moveSpeed = 4.2f;
         [SerializeField] private float attackRange = 8.5f;
         [SerializeField] private float tentacleDamage = 28f;
-        [SerializeField] private float attackCooldown = 3.4f;
-        [SerializeField] private float windupDuration = 1.0f;
-
-        [Header("Allies")]
-        [SerializeField] private Transform crabCompanion;
-        [SerializeField] private Transform hermitCrabAlly;
-        [SerializeField] private Transform schoolOfFishAlly;
+        [SerializeField] private float attackCooldown = 3.2f;
+        [SerializeField] private float windupDuration = 0.9f;
 
         [Header("Audio")]
         [SerializeField] private AudioClip tentacleSlamSfx;
         [SerializeField] private AudioClip blindRoarSfx;
-        [SerializeField] private AudioClip crabDeathSfx;
+        [SerializeField] private AudioClip deathScreamSfx;
 
         public float MaxHp => maxHp;
         public float CurrentHp { get; private set; }
-        public bool IsDefeated => state == SquidState.Defeated;
-        public bool IsBlinded => state == SquidState.BlindedStunned;
+        public bool IsDefeated => state == SquidState.Defeated || state == SquidState.DyingErratic;
+        public bool IsRageMode { get; private set; }
 
         public event Action<float, float> OnHealthChanged;
-        public event Action OnCrabSacrificed;
+        public event Action OnRageCrabCutscene;
         public event Action OnSchoolDistraction;
+        public event Action OnDeathBlindBurst;
         public event Action OnDefeated;
 
         private SquidState state = SquidState.Dormant;
         private Transform playerTransform;
         private float stateTimer = 0f;
         private float lastAttackTime = -10f;
-        private bool crabSacrificed = false;
+        private bool rageTriggered = false;
         private bool schoolDistracted = false;
-        private float nextHermitAssistTime = 0f;
         private Vector3 baseScale;
         private readonly List<Transform> tentacleBones = new List<Transform>();
         private readonly List<Quaternion> tentacleBaseRotations = new List<Quaternion>();
@@ -64,6 +61,17 @@ namespace UponHeavyTides.Level2
         {
             CurrentHp = maxHp;
             baseScale = transform.localScale;
+            var anim = GetComponentInChildren<Animator>(true);
+            if (anim != null) anim.enabled = false;
+            foreach (var rb in GetComponentsInChildren<Rigidbody>(true))
+            {
+                rb.isKinematic = true;
+                rb.useGravity = false;
+            }
+            foreach (var col in GetComponentsInChildren<Collider>(true))
+            {
+                col.isTrigger = true;
+            }
             bodyRenderers = GetComponentsInChildren<Renderer>(true);
             CacheTentacleBones();
         }
@@ -76,19 +84,104 @@ namespace UponHeavyTides.Level2
             }
         }
 
-        public void SetAllies(Transform crab, Transform hermit, Transform school)
+        public void SetAllies(Transform crab, Transform hermit, Transform school) { }
+
+        public void BeginDramaticEmergence(Vector3 centerPlantPos, float duration = 6.2f)
         {
-            crabCompanion = crab;
-            hermitCrabAlly = hermit;
-            schoolOfFishAlly = school;
+            gameObject.SetActive(true);
+            state = SquidState.Dormant;
+            StartCoroutine(EmergeFromCliffRoutine(centerPlantPos, duration));
+        }
+
+        private IEnumerator EmergeFromCliffRoutine(Vector3 centerPlantPos, float duration)
+        {
+            Vector3 startPos = new Vector3(0f, 3.2f, 26f);
+            Vector3 emergedPos = new Vector3(centerPlantPos.x, 3.2f, centerPlantPos.z + 3.0f);
+            Quaternion horizontalRot = Quaternion.Euler(0f, 90f, 0f);
+            Quaternion verticalRot = Quaternion.Euler(0f, 90f, -90f);
+
+            transform.position = startPos;
+            transform.localScale = baseScale;
+            transform.rotation = horizontalRot;
+
+            float slideDur = duration * 0.62f;
+            float turnDur = duration * 0.38f;
+
+            float elapsed = 0f;
+            while (elapsed < slideDur)
+            {
+                elapsed += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / slideDur));
+                transform.position = Vector3.Lerp(startPos, emergedPos, k);
+                transform.rotation = horizontalRot;
+                AnimateTentacles(0.9f, 4.5f);
+                TrackGroundHeight(0.15f, 12f);
+                yield return null;
+            }
+
+            elapsed = 0f;
+            while (elapsed < turnDur)
+            {
+                elapsed += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / turnDur));
+                transform.position = emergedPos;
+                transform.rotation = Quaternion.Slerp(horizontalRot, verticalRot, k);
+                AnimateTentacles(0.9f, 4.5f);
+                TrackGroundHeight(0.0f, 12f);
+                yield return null;
+            }
+
+            transform.rotation = verticalRot;
+            TrackGroundHeight(0.0f, 100f);
+
+            while (state == SquidState.Dormant)
+            {
+                transform.rotation = verticalRot;
+                AnimateTentacles(0.9f, 4.5f);
+                TrackGroundHeight(0.0f, 12f);
+                yield return null;
+            }
         }
 
         public void BeginBossFight()
         {
             gameObject.SetActive(true);
+            StartCoroutine(DescendToGroundRoutine());
+        }
+
+        private IEnumerator DescendToGroundRoutine()
+        {
             state = SquidState.Intro;
-            stateTimer = 2.0f;
-            ShatterArenaCoral(transform.position, 28f, 1.8f);
+            Quaternion startRot = transform.rotation;
+            Quaternion fightStartRot = Quaternion.Euler(0f, 180f, 18f);
+
+            float t = 0f;
+            float dur = 1.4f;
+            while (t < dur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, t / dur);
+                transform.rotation = Quaternion.Slerp(startRot, fightStartRot, k);
+                AnimateTentacles(0.9f, 4.5f);
+                TrackGroundHeight(0.25f, 8f);
+                yield return null;
+            }
+            state = SquidState.Stalk;
+        }
+
+        public void SetCutscenePaused(bool paused)
+        {
+            if (paused)
+            {
+                if (state != SquidState.Defeated && state != SquidState.DyingErratic)
+                {
+                    state = SquidState.CutscenePaused;
+                }
+            }
+            else if (state == SquidState.CutscenePaused)
+            {
+                state = SquidState.Stalk;
+            }
         }
 
         private void CacheTentacleBones()
@@ -99,7 +192,8 @@ namespace UponHeavyTides.Level2
             {
                 if (t == transform) continue;
                 string lower = t.name.ToLowerInvariant();
-                if (lower.Contains("tentacle") || lower.Contains("arm") || lower.Contains("bone"))
+                if (lower.Contains("squid|t.016") || lower.Contains("squid|t.017")) continue;
+                if (lower.Contains("squid|") || lower.Contains("tentacle") || lower.Contains("arm"))
                 {
                     tentacleBones.Add(t);
                     tentacleBaseRotations.Add(t.localRotation);
@@ -111,7 +205,18 @@ namespace UponHeavyTides.Level2
         {
             if (state == SquidState.Dormant || state == SquidState.Defeated || playerTransform == null) return;
 
-            AnimateTentacles();
+            if (state == SquidState.DyingErratic)
+            {
+                AnimateTentacles(14.0f, 26.0f);
+                return;
+            }
+
+            float freq = state == SquidState.TentacleWindup ? 2.4f : (IsRageMode ? 1.6f : 1.0f);
+            float amp = state == SquidState.TentacleSlam ? 10.0f : (IsRageMode ? 6.5f : 4.5f);
+            AnimateTentacles(freq, amp);
+            TrackGroundHeight(0.25f, 6f);
+
+            if (state == SquidState.Intro || state == SquidState.CutscenePaused) return;
 
             if (UponHeavyTides.Level0.DialogueManager.Instance != null &&
                 UponHeavyTides.Level0.DialogueManager.Instance.IsDialogueActive)
@@ -119,37 +224,31 @@ namespace UponHeavyTides.Level2
                 return;
             }
 
-            if (GameState.HasHelpedHermitCrab && hermitCrabAlly != null && Time.time >= nextHermitAssistTime)
-            {
-                nextHermitAssistTime = Time.time + 9f;
-                TakeDamage(10f, hermitCrabAlly.position);
-            }
-
-            float distToPlayer = Vector3.Distance(transform.position, playerTransform.position);
+            Vector3 flatSquid = new Vector3(transform.position.x, 0f, transform.position.z);
+            Vector3 flatPlayer = new Vector3(playerTransform.position.x, 0f, playerTransform.position.z);
+            float distToPlayer = Vector3.Distance(flatSquid, flatPlayer);
+            float speedMult = IsRageMode ? 1.45f : 1f;
+            float cdMult = IsRageMode ? 0.65f : 1f;
 
             switch (state)
             {
-                case SquidState.Intro:
-                    stateTimer -= Time.deltaTime;
-                    if (stateTimer <= 0f)
-                    {
-                        state = SquidState.Stalk;
-                    }
-                    break;
-
                 case SquidState.Stalk:
                     FaceTarget(playerTransform.position);
-                    if (distToPlayer > attackRange * 0.75f)
+                    if (distToPlayer > attackRange * 0.72f)
                     {
-                        Vector3 dir = (playerTransform.position - transform.position);
-                        dir.y = 0f;
-                        transform.position += dir.normalized * (moveSpeed * Time.deltaTime);
+                        Vector3 dir = (flatPlayer - flatSquid).normalized;
+                        transform.position += dir * (moveSpeed * speedMult * Time.deltaTime);
+                    }
+                    else
+                    {
+                        Vector3 side = Vector3.Cross(Vector3.up, (flatPlayer - flatSquid).normalized);
+                        transform.position += side * (moveSpeed * 0.45f * Time.deltaTime);
                     }
 
-                    if (distToPlayer <= attackRange && Time.time >= lastAttackTime + attackCooldown)
+                    if (distToPlayer <= attackRange + 1.5f && Time.time >= lastAttackTime + attackCooldown * cdMult)
                     {
                         state = SquidState.TentacleWindup;
-                        stateTimer = windupDuration;
+                        stateTimer = windupDuration * cdMult;
                         SetEyeGlow(new Color(1f, 0.25f, 0.25f) * 1.8f);
                     }
                     break;
@@ -161,7 +260,7 @@ namespace UponHeavyTides.Level2
                     {
                         ExecuteTentacleSlam();
                         state = SquidState.TentacleSlam;
-                        stateTimer = 0.85f;
+                        stateTimer = 0.8f;
                     }
                     break;
 
@@ -169,7 +268,7 @@ namespace UponHeavyTides.Level2
                     stateTimer -= Time.deltaTime;
                     if (stateTimer <= 0f)
                     {
-                        SetEyeGlow(Color.black);
+                        SetEyeGlow(IsRageMode ? new Color(1f, 0.1f, 0.15f) * 1.5f : Color.black);
                         state = SquidState.Stalk;
                     }
                     break;
@@ -178,24 +277,50 @@ namespace UponHeavyTides.Level2
                     stateTimer -= Time.deltaTime;
                     if (stateTimer <= 0f)
                     {
-                        SetEyeGlow(Color.black);
+                        SetEyeGlow(IsRageMode ? new Color(1f, 0.1f, 0.15f) * 1.5f : Color.black);
                         state = SquidState.Stalk;
                     }
                     break;
             }
         }
 
-        private void AnimateTentacles()
+        private float GetMinRendererY()
         {
-            float freq = state == SquidState.BlindedStunned ? 7.5f : (state == SquidState.TentacleWindup ? 5.0f : 2.2f);
-            float amp = state == SquidState.TentacleSlam ? 24f : (state == SquidState.BlindedStunned ? 18f : 10f);
+            if (bodyRenderers == null || bodyRenderers.Length == 0) return transform.position.y;
+            bool hasBounds = false;
+            float minY = transform.position.y;
+            foreach (var r in bodyRenderers)
+            {
+                if (r == null || !r.enabled) continue;
+                if (!hasBounds) { minY = r.bounds.min.y; hasBounds = true; }
+                else if (r.bounds.min.y < minY) minY = r.bounds.min.y;
+            }
+            return minY;
+        }
 
+        private void TrackGroundHeight(float desiredMinY, float speed)
+        {
+            float minY = GetMinRendererY();
+            float delta = desiredMinY - minY;
+            if (delta > 0f)
+            {
+                transform.position += new Vector3(0f, delta, 0f);
+            }
+            else if (delta < -0.05f)
+            {
+                float step = Mathf.Max(delta, -speed * Time.deltaTime);
+                transform.position += new Vector3(0f, step, 0f);
+            }
+        }
+
+        private void AnimateTentacles(float freq, float amp)
+        {
             for (int i = 0; i < tentacleBones.Count; i++)
             {
                 if (tentacleBones[i] == null) continue;
-                float phase = i * 0.65f;
+                float phase = i * 0.35f;
                 float angleX = Mathf.Sin(Time.time * freq + phase) * amp;
-                float angleZ = Mathf.Cos(Time.time * freq * 0.8f + phase) * (amp * 0.6f);
+                float angleZ = Mathf.Cos(Time.time * freq * 0.85f + phase) * (amp * 0.65f);
                 tentacleBones[i].localRotation = tentacleBaseRotations[i] * Quaternion.Euler(angleX, 0f, angleZ);
             }
         }
@@ -206,8 +331,21 @@ namespace UponHeavyTides.Level2
             dir.y = 0f;
             if (dir.sqrMagnitude > 0.01f)
             {
-                transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(dir.normalized), 5f * Time.deltaTime);
+                float yaw = Quaternion.LookRotation(dir.normalized).eulerAngles.y;
+                float rollCycle = 18f + 16f * Mathf.Sin(Time.time * 0.55f);
+                float pitchCycle = 12f * Mathf.Cos(Time.time * 0.42f);
+                Quaternion targetRot = Quaternion.Euler(pitchCycle, yaw, rollCycle);
+                transform.rotation = Quaternion.Slerp(transform.rotation, targetRot, 3.5f * Time.deltaTime);
             }
+        }
+
+        public Vector3 GetBodyCenterWorld()
+        {
+            if (bodyRenderers != null && bodyRenderers.Length > 0 && bodyRenderers[0] != null)
+            {
+                return bodyRenderers[0].bounds.center;
+            }
+            return transform.position;
         }
 
         private void ExecuteTentacleSlam()
@@ -216,172 +354,119 @@ namespace UponHeavyTides.Level2
             GameAudioManager.Instance?.PlaySFXClip(tentacleSlamSfx, 1f);
 
             Vector3 slamCenter = transform.position + transform.forward * (attackRange * 0.65f);
-            ShatterArenaCoral(slamCenter, 7.5f, 1.5f);
             SpawnSlamShockwave(slamCenter);
 
-            if (playerTransform != null && Vector3.Distance(slamCenter, playerTransform.position) <= 5.5f)
+            if (playerTransform != null)
             {
-                var combat = playerTransform.GetComponent<PlayerCombat>();
-                if (combat != null)
+                float dist = Vector3.Distance(
+                    new Vector3(slamCenter.x, 0f, slamCenter.z),
+                    new Vector3(playerTransform.position.x, 0f, playerTransform.position.z)
+                );
+                if (dist <= 5.8f)
                 {
-                    combat.TakeDamage(tentacleDamage, slamCenter, true);
+                    var combat = playerTransform.GetComponent<PlayerCombat>();
+                    if (combat != null)
+                    {
+                        combat.TakeDamage(tentacleDamage, slamCenter, true);
+                    }
                 }
             }
         }
 
         public void ApplyLightBlind(float duration)
         {
-            if (state == SquidState.Defeated || state == SquidState.Dormant) return;
+            if (state == SquidState.Defeated || state == SquidState.DyingErratic || state == SquidState.Dormant) return;
             state = SquidState.BlindedStunned;
             stateTimer = duration;
-            SetEyeGlow(new Color(0.5f, 0.95f, 1f) * 2.2f);
+            SetEyeGlow(new Color(0.5f, 0.95f, 1f) * 2.0f);
             GameAudioManager.Instance?.PlaySFXClip(blindRoarSfx, 0.9f);
         }
 
         public void TakeDamage(float amount, Vector3 hitOrigin)
         {
-            if (state == SquidState.Defeated || state == SquidState.Dormant) return;
+            if (state == SquidState.Defeated || state == SquidState.DyingErratic || state == SquidState.Dormant) return;
 
-            float mult = state == SquidState.BlindedStunned ? 1.6f : 1f;
+            float mult = state == SquidState.BlindedStunned ? 1.5f : 1f;
             CurrentHp = Mathf.Max(0f, CurrentHp - amount * mult);
             OnHealthChanged?.Invoke(CurrentHp, maxHp);
 
-            if (!schoolDistracted && GameState.ProtectedSchoolOfFish && CurrentHp <= maxHp * 0.68f)
+            if (!rageTriggered && CurrentHp > 0f && CurrentHp <= maxHp * 0.25f)
             {
-                schoolDistracted = true;
-                ApplyLightBlind(3.5f);
-                OnSchoolDistraction?.Invoke();
+                rageTriggered = true;
+                IsRageMode = true;
+                SetEyeGlow(new Color(1f, 0.1f, 0.15f) * 1.8f);
+                OnRageCrabCutscene?.Invoke();
             }
 
-            if (!crabSacrificed && CurrentHp <= maxHp * 0.45f)
+            if (!schoolDistracted && CurrentHp > 0f && CurrentHp <= maxHp * 0.10f)
             {
-                crabSacrificed = true;
-                TriggerCrabSacrifice();
+                schoolDistracted = true;
+                if (GameState.ProtectedSchoolOfFish)
+                {
+                    ApplyLightBlind(5.0f);
+                    OnSchoolDistraction?.Invoke();
+                }
             }
 
             if (CurrentHp <= 0f)
             {
-                DefeatSquid();
+                StartCoroutine(DeathSequenceRoutine());
             }
         }
 
-        private void TriggerCrabSacrifice()
+        private IEnumerator DeathSequenceRoutine()
         {
-            if (crabCompanion != null)
+            state = SquidState.DyingErratic;
+            SetEyeGlow(new Color(1f, 0.35f, 0.1f) * 2.2f);
+
+            float t = 0f;
+            Vector3 origin = transform.position;
+            while (t < 3.0f)
             {
-                var comp = crabCompanion.GetComponent<UponHeavyTides.AI.Companion>();
-                if (comp != null) comp.enabled = false;
-                var nav = crabCompanion.GetComponent<UnityEngine.AI.NavMeshAgent>();
-                if (nav != null) nav.enabled = false;
-
-                Vector3 deathPos = crabCompanion.position;
-                GameAudioManager.Instance?.PlaySFXClip(crabDeathSfx, 1f);
-
-                var col = crabCompanion.GetComponent<Collider>();
-                if (col == null)
-                {
-                    var sc = crabCompanion.gameObject.AddComponent<SphereCollider>();
-                    sc.radius = 0.45f;
-                }
-                var rb = crabCompanion.GetComponent<Rigidbody>();
-                if (rb == null) rb = crabCompanion.gameObject.AddComponent<Rigidbody>();
-                rb.isKinematic = false;
-                rb.useGravity = true;
-                rb.mass = 1.5f;
-                rb.linearDamping = 1.0f;
-                rb.AddForce((Vector3.up * 0.7f - transform.forward * 0.6f) * 6.5f, ForceMode.Impulse);
-                rb.AddTorque(UnityEngine.Random.insideUnitSphere * 9f, ForceMode.Impulse);
-
-                SpawnBloodSplatterVFX(deathPos + Vector3.up * 0.35f);
+                t += Time.deltaTime;
+                transform.position = origin + UnityEngine.Random.insideUnitSphere * 0.35f;
+                yield return null;
             }
 
-            OnCrabSacrificed?.Invoke();
+            GameAudioManager.Instance?.PlaySFXClip(deathScreamSfx, 1.6f);
+            SpawnDeathParticleBursts(transform.position + Vector3.up * 2.0f);
+            OnDeathBlindBurst?.Invoke();
+
+            yield return new WaitForSeconds(0.15f);
+            state = SquidState.Defeated;
+            gameObject.SetActive(false);
+            OnDefeated?.Invoke();
         }
 
-        private void SpawnBloodSplatterVFX(Vector3 center)
+        private void SpawnDeathParticleBursts(Vector3 center)
         {
-            GameObject psObj = new GameObject("CrabBloodSplatterVFX");
-            psObj.transform.position = center;
-
-            var ps = psObj.AddComponent<ParticleSystem>();
-            var main = ps.main;
-            main.duration = 1.2f;
-            main.loop = false;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 2.0f);
-            main.startSpeed = new ParticleSystem.MinMaxCurve(3.0f, 8.5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.12f, 0.34f);
-            main.gravityModifier = 0.65f;
-            main.startColor = new ParticleSystem.MinMaxGradient(
-                new Color(0.72f, 0.04f, 0.08f, 0.95f),
-                new Color(0.45f, 0.02f, 0.12f, 0.95f)
-            );
-            main.maxParticles = 85;
-            main.stopAction = ParticleSystemStopAction.Destroy;
-
-            var emission = ps.emission;
-            emission.enabled = true;
-            emission.rateOverTime = 0f;
-            emission.SetBursts(new[]
+            Color[] colors =
             {
-                new ParticleSystem.Burst(0f, 55),
-                new ParticleSystem.Burst(0.15f, 25)
-            });
-
-            var shape = ps.shape;
-            shape.shapeType = ParticleSystemShapeType.Sphere;
-            shape.radius = 0.35f;
-
-            var collision = ps.collision;
-            collision.enabled = true;
-            collision.type = ParticleSystemCollisionType.World;
-            collision.bounce = 0.15f;
-            collision.dampen = 0.75f;
-
-            var rend = psObj.GetComponent<ParticleSystemRenderer>();
-            if (rend != null)
+                new Color(1f, 0.95f, 0.7f),
+                new Color(0.35f, 0.95f, 1f),
+                new Color(0.95f, 0.4f, 0.9f)
+            };
+            for (int i = 0; i < colors.Length; i++)
             {
-                Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-                if (sh == null) sh = Shader.Find("Particles/Standard Unlit");
-                if (sh != null)
-                {
-                    Material mat = new Material(sh);
-                    mat.SetColor("_BaseColor", new Color(0.7f, 0.04f, 0.08f, 0.95f));
-                    rend.sharedMaterial = mat;
-                }
-            }
-            ps.Play();
-
-            Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
-            if (urpLit != null)
-            {
-                Material poolMat = new Material(urpLit);
-                poolMat.SetColor("_BaseColor", new Color(0.48f, 0.03f, 0.06f, 0.9f));
-                poolMat.SetFloat("_Smoothness", 0.75f);
-
-                for (int i = 0; i < 6; i++)
-                {
-                    GameObject drop = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                    drop.name = $"BloodSplatterPool_{i}";
-                    Destroy(drop.GetComponent<Collider>());
-                    Vector2 off = UnityEngine.Random.insideUnitCircle * (i == 0 ? 0.1f : 1.6f);
-                    float r = i == 0 ? 1.5f : UnityEngine.Random.Range(0.35f, 0.85f);
-                    drop.transform.position = new Vector3(center.x + off.x, 0.04f, center.z + off.y);
-                    drop.transform.localScale = new Vector3(r, 0.02f, r * UnityEngine.Random.Range(0.8f, 1.25f));
-                    drop.GetComponent<Renderer>().sharedMaterial = poolMat;
-                }
-            }
-        }
-
-        private void ShatterArenaCoral(Vector3 origin, float radius, float forceMultiplier)
-        {
-            Collider[] cols = Physics.OverlapSphere(origin, radius);
-            foreach (var c in cols)
-            {
-                var coral = c.GetComponentInParent<DestructibleCoral>();
-                if (coral != null && !coral.IsShattered)
-                {
-                    coral.Shatter(origin, forceMultiplier);
-                }
+                GameObject psObj = new GameObject($"SquidDeathBurst_{i}");
+                psObj.transform.position = center + UnityEngine.Random.insideUnitSphere * 1.5f;
+                var ps = psObj.AddComponent<ParticleSystem>();
+                var main = ps.main;
+                main.duration = 1.6f;
+                main.loop = false;
+                main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 2.2f);
+                main.startSpeed = new ParticleSystem.MinMaxCurve(6f, 18f);
+                main.startSize = new ParticleSystem.MinMaxCurve(0.4f, 1.4f);
+                main.startColor = colors[i];
+                main.maxParticles = 90;
+                main.stopAction = ParticleSystemStopAction.Destroy;
+                var emission = ps.emission;
+                emission.rateOverTime = 0f;
+                emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 80) });
+                var shape = ps.shape;
+                shape.shapeType = ParticleSystemShapeType.Sphere;
+                shape.radius = 2.0f;
+                ps.Play();
             }
         }
 
@@ -419,29 +504,6 @@ namespace UponHeavyTides.Level2
                     if (emit != Color.black) r.material.EnableKeyword("_EMISSION");
                 }
             }
-        }
-
-        private void DefeatSquid()
-        {
-            state = SquidState.Defeated;
-            SetEyeGlow(Color.black);
-            StartCoroutine(RetreatRoutine());
-        }
-
-        private IEnumerator RetreatRoutine()
-        {
-            float t = 0f;
-            Vector3 startPos = transform.position;
-            Vector3 endPos = startPos + new Vector3(0f, -8f, 22f);
-            while (t < 2.2f)
-            {
-                t += Time.deltaTime;
-                transform.position = Vector3.Lerp(startPos, endPos, t / 2.2f);
-                transform.localScale = Vector3.Lerp(baseScale, baseScale * 0.4f, t / 2.2f);
-                yield return null;
-            }
-            gameObject.SetActive(false);
-            OnDefeated?.Invoke();
         }
     }
 }

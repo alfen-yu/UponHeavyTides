@@ -481,8 +481,8 @@ namespace UponHeavyTides.Level1
                     }
                 }, () =>
                 {
-                    UpdateObjective("<color=#00FFCC>Objective Complete</color> Entering the Coral Reef...");
-                    UnityEngine.SceneManagement.SceneManager.LoadScene("Level2");
+                    UponHeavyTides.Interaction.ScenePortalTunnel.UnlockAllInScene();
+                    UpdateObjective("<color=#00FFCC>Objective Complete!</color> Enter the glowing tunnel to reach the Coral Reef.");
                 });
             }
         }

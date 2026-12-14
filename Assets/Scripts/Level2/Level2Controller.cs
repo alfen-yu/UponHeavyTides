@@ -1,6 +1,8 @@
+using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.AI;
 using TMPro;
 using UponHeavyTides.Core;
 using UponHeavyTides.Interaction;
@@ -18,17 +20,28 @@ namespace UponHeavyTides.Level2
             EnterReef,
             ExploreToCenter,
             MantisShrimpFight,
-            MantisDefeated
+            MantisDefeated,
+            SquidEntrance,
+            ColossalSquidFight,
+            VictoryEnding
         }
 
         [Header("Scene References")]
         [SerializeField] private Transform centerPlant;
+        [SerializeField] private Transform schoolOfFish;
+        [SerializeField] private Transform crabCompanion;
+        [SerializeField] private Transform hermitCrabAlly;
         [SerializeField] private MantisShrimpBoss mantisShrimp;
+        [SerializeField] private ColossalSquidBoss colossalSquid;
+        [SerializeField] private Light mainDirectionalLight;
         [SerializeField] private Vector3 playerRespawnPoint = new Vector3(0f, 1.05f, -19f);
 
         [Header("Audio Clips")]
         [SerializeField] private AudioClip coralReefMusic;
         [SerializeField] private AudioClip bossBattleMusic;
+        [SerializeField] private AudioClip endingMusic;
+        [SerializeField] private AudioClip squidRumbleSfx;
+        [SerializeField] private AudioClip crabDeathSfx;
 
         private Level2Stage currentStage = Level2Stage.EnterReef;
         private TextMeshProUGUI objectiveText;
@@ -36,8 +49,14 @@ namespace UponHeavyTides.Level2
         private TextMeshProUGUI bossNameText;
         private GameObject bossBarRoot;
         private Image bossFillImage;
+        private Image bloodSplatterOverlay;
+        private Image blindScreenOverlay;
+        private GameObject endingOverlay;
+
         private bool flowerDialogueTriggered = false;
         private bool mantisTriggered = false;
+        private bool crabDead = false;
+        private bool alliesFightingSquid = false;
 
         private void Awake()
         {
@@ -55,11 +74,17 @@ namespace UponHeavyTides.Level2
         {
             FindMissingReferences();
             HookEvents();
-            GameAudioManager.Instance?.PlayMusicClip(coralReefMusic);
+            ApplyAfterSunsetLighting();
+            GameAudioManager.Instance?.PlayCalmMusic();
 
             if (mantisShrimp != null)
             {
+                mantisShrimp.SetSchoolReference(schoolOfFish);
                 mantisShrimp.gameObject.SetActive(false);
+            }
+            if (colossalSquid != null)
+            {
+                colossalSquid.gameObject.SetActive(false);
             }
 
             if (centerPlant != null)
@@ -67,8 +92,27 @@ namespace UponHeavyTides.Level2
                 ObjectiveMarker.Attach(centerPlant.gameObject, new Vector3(0f, 4.2f, 0f), new Color(0.3f, 0.95f, 1f));
             }
 
+            foreach (var comp in FindObjectsByType<UponHeavyTides.AI.Companion>(FindObjectsSortMode.None))
+            {
+                comp.FollowPlayer();
+            }
+
             UpdateObjective("Coral Reef: Walk into the glowing flowers and explore toward the center plant.");
             RefreshPlayerStatsHUD();
+        }
+
+        private void ApplyAfterSunsetLighting()
+        {
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.03f, 0.08f, 0.18f, 1f);
+            RenderSettings.fogDensity = 0.016f;
+            RenderSettings.ambientLight = new Color(0.06f, 0.14f, 0.26f, 1f);
+            if (mainDirectionalLight != null)
+            {
+                mainDirectionalLight.color = new Color(0.38f, 0.48f, 0.78f);
+                mainDirectionalLight.intensity = 0.85f;
+            }
         }
 
         private void Update()
@@ -99,9 +143,32 @@ namespace UponHeavyTides.Level2
                 var obj = GameObject.Find("BrownZone_Centerpiece");
                 if (obj != null) centerPlant = obj.transform;
             }
+            if (schoolOfFish == null)
+            {
+                var obj = GameObject.Find("SchoolOfFish_Reef");
+                if (obj != null) schoolOfFish = obj.transform;
+            }
+            if (crabCompanion == null)
+            {
+                var obj = GameObject.Find("CrabCompanion");
+                if (obj != null) crabCompanion = obj.transform;
+            }
+            if (hermitCrabAlly == null)
+            {
+                var obj = GameObject.Find("HermitCrabAlly");
+                if (obj != null) hermitCrabAlly = obj.transform;
+            }
             if (mantisShrimp == null)
             {
                 mantisShrimp = FindFirstObjectByType<MantisShrimpBoss>(FindObjectsInactive.Include);
+            }
+            if (colossalSquid == null)
+            {
+                colossalSquid = FindFirstObjectByType<ColossalSquidBoss>(FindObjectsInactive.Include);
+            }
+            if (mainDirectionalLight == null)
+            {
+                mainDirectionalLight = FindFirstObjectByType<Light>();
             }
         }
 
@@ -116,6 +183,13 @@ namespace UponHeavyTides.Level2
             {
                 mantisShrimp.OnHealthChanged += (hp, max) => UpdateBossBar("MANTIS SHRIMP", hp, max);
                 mantisShrimp.OnDefeated += HandleMantisDefeated;
+            }
+            if (colossalSquid != null)
+            {
+                colossalSquid.OnHealthChanged += (hp, max) => UpdateBossBar("COLOSSAL SQUID", hp, max);
+                colossalSquid.OnRageCrabCutscene += () => StartCoroutine(CrabRageCutsceneRoutine());
+                colossalSquid.OnSchoolDistraction += HandleSchoolDistraction;
+                colossalSquid.OnDeathBlindBurst += () => StartCoroutine(SquidDeathSunriseRoutine());
             }
         }
 
@@ -137,7 +211,7 @@ namespace UponHeavyTides.Level2
                 });
             }
 
-            UpdateObjective("Explore toward the main plant at the center of the reef.");
+            UpdateObjective("Explore toward the main plant at the center! Keep the fight away from the School of Fish!");
         }
 
         private void TriggerMantisShrimpAppearance()
@@ -146,7 +220,7 @@ namespace UponHeavyTides.Level2
             currentStage = Level2Stage.MantisShrimpFight;
 
             if (centerPlant != null) ObjectiveMarker.Remove(centerPlant.gameObject);
-            GameAudioManager.Instance?.PlayMusicClip(bossBattleMusic);
+            GameAudioManager.Instance?.PlaySuspenseMusic();
 
             if (mantisShrimp != null)
             {
@@ -157,7 +231,7 @@ namespace UponHeavyTides.Level2
             }
 
             ControlsHUD.Instance?.ShowCombatControls(false, 35f);
-            UpdateObjective("Mantis Shrimp Fight! [1] Punch | [2] Shield | [3] Dodge & Roll");
+            UpdateObjective("Mantis Shrimp Fight! Protect the School of Fish! [1] Punch | [2] Shield | [3] Roll | [5] Kick");
             RefreshPlayerStatsHUD();
 
             if (DialogueManager.Instance != null)
@@ -168,7 +242,7 @@ namespace UponHeavyTides.Level2
                     {
                         speakerName = "Hermit Crab",
                         speakerColor = new Color(1f, 0.55f, 0.3f),
-                        text = "Look out! It's the Mantis Shrimp! Use [1] Punch, [2] Shield, and [3] Dodge & Roll!"
+                        text = "Look out! It's the Mantis Shrimp! Don't let its strikes hit the School of Fish!"
                     }
                 });
             }
@@ -181,11 +255,16 @@ namespace UponHeavyTides.Level2
             if (bossBarRoot != null) bossBarRoot.SetActive(false);
 
             GameState.HasPowerStrike = true;
-            GameAudioManager.Instance?.PlayMusicClip(coralReefMusic);
+            PlayerCombat.Instance?.ResetHealth();
+            GameAudioManager.Instance?.PlayCalmMusic();
             ControlsHUD.Instance?.ShowCombatControls(true, 35f);
             RefreshPlayerStatsHUD();
 
-            UpdateObjective("<color=#00FFCC>Mantis Shrimp Defeated!</color> Power Strike unlocked on key [4]!");
+            string schoolNote = protectedSchool
+                ? "The School of Fish survived and will help us later!"
+                : "The School of Fish was wiped out in the fight...";
+
+            UpdateObjective($"<color=#00FFCC>Mantis Shrimp Defeated!</color> Power Strike unlocked on [4]! {schoolNote}");
 
             if (DialogueManager.Instance != null)
             {
@@ -195,10 +274,406 @@ namespace UponHeavyTides.Level2
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.75f, 0.3f),
-                        text = "You defeated the Mantis Shrimp! Power Strike is now unlocked on key [4]!"
+                        text = $"You defeated the Mantis Shrimp! Power Strike is now unlocked on key [4]! {schoolNote}"
                     }
+                }, BeginColossalSquidEntrance);
+            }
+            else
+            {
+                BeginColossalSquidEntrance();
+            }
+        }
+
+        private void BeginColossalSquidEntrance()
+        {
+            if (colossalSquid == null) return;
+            currentStage = Level2Stage.SquidEntrance;
+            StartCoroutine(SquidEntranceCinematicRoutine());
+        }
+
+        private IEnumerator SquidEntranceCinematicRoutine()
+        {
+            GameAudioManager.Instance?.PlaySFXClip(squidRumbleSfx, 1f);
+            GameAudioManager.Instance?.PlaySuspenseMusic();
+            UpdateObjective("Something massive is rising from behind the reef cliffs...");
+
+            Camera mainCam = Camera.main;
+            CameraTracker camTracker = mainCam != null ? mainCam.GetComponent<CameraTracker>() : null;
+            Vector3 savedCamPos = mainCam != null ? mainCam.transform.position : Vector3.zero;
+            Quaternion savedCamRot = mainCam != null ? mainCam.transform.rotation : Quaternion.identity;
+
+            if (camTracker != null) camTracker.enabled = false;
+
+            Vector3 centerPos = centerPlant != null ? centerPlant.position : new Vector3(0f, 0f, 6f);
+            colossalSquid.BeginDramaticEmergence(centerPos, 2.8f);
+
+            Vector3 camTargetPos = new Vector3(0f, 6.5f, -11.5f);
+            float dartTime = 0.85f;
+            float elapsed = 0f;
+            while (elapsed < dartTime && mainCam != null)
+            {
+                elapsed += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, elapsed / dartTime);
+                mainCam.transform.position = Vector3.Lerp(savedCamPos, camTargetPos, k);
+                Vector3 lookPt = colossalSquid.transform.position + Vector3.up * 2.5f;
+                mainCam.transform.rotation = Quaternion.Slerp(savedCamRot, Quaternion.LookRotation(lookPt - mainCam.transform.position), k);
+                yield return null;
+            }
+
+            float watchRemaining = 2.0f;
+            while (watchRemaining > 0f && mainCam != null)
+            {
+                watchRemaining -= Time.deltaTime;
+                Vector3 lookPt = colossalSquid.transform.position + Vector3.up * 2.5f;
+                mainCam.transform.rotation = Quaternion.Slerp(mainCam.transform.rotation, Quaternion.LookRotation(lookPt - mainCam.transform.position), 8f * Time.deltaTime);
+                yield return null;
+            }
+
+            bool dialogueDone = false;
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.StartDialogue(new List<DialogueLine>
+                {
+                    new DialogueLine
+                    {
+                        speakerName = "Colossal Squid",
+                        speakerColor = new Color(0.95f, 0.25f, 0.4f),
+                        text = "You shouldn't have come here, little trespasser. You struck down my guardian, yet you dare step into my abyss?"
+                    },
+                    new DialogueLine
+                    {
+                        speakerName = "Crab Companion",
+                        speakerColor = new Color(1f, 0.75f, 0.3f),
+                        text = "We aren't backing down! We know your weaknesses, and we're taking this reef back!"
+                    },
+                    new DialogueLine
+                    {
+                        speakerName = "Hermit Crab",
+                        speakerColor = new Color(1f, 0.55f, 0.3f),
+                        text = "You've terrorized the shallows long enough! Stay sharp, friend — we'll fight beside you!"
+                    },
+                    new DialogueLine
+                    {
+                        speakerName = "Colossal Squid",
+                        speakerColor = new Color(0.95f, 0.25f, 0.4f),
+                        text = "Fools... Time to die."
+                    }
+                }, () => dialogueDone = true);
+
+                while (!dialogueDone)
+                {
+                    if (mainCam != null)
+                    {
+                        Vector3 lookPt = colossalSquid.transform.position + Vector3.up * 2.5f;
+                        mainCam.transform.rotation = Quaternion.Slerp(mainCam.transform.rotation, Quaternion.LookRotation(lookPt - mainCam.transform.position), 6f * Time.deltaTime);
+                    }
+                    yield return null;
+                }
+            }
+
+            if (camTracker != null) camTracker.enabled = true;
+
+            currentStage = Level2Stage.ColossalSquidFight;
+            colossalSquid.BeginBossFight();
+            ObjectiveMarker.Attach(colossalSquid.gameObject, new Vector3(0f, 10f, 0f), new Color(0.95f, 0.2f, 0.35f));
+            UpdateBossBar("COLOSSAL SQUID", colossalSquid.CurrentHp, colossalSquid.MaxHp);
+            UpdateObjective("Final Battle: Defeat the Colossal Squid! [1] Punch | [2] Shield | [3] Roll | [4] Power Strike | [5] Kick");
+
+            StartIndependentAllyCombat();
+        }
+
+        private void StartIndependentAllyCombat()
+        {
+            if (alliesFightingSquid) return;
+            alliesFightingSquid = true;
+
+            DisableCompanionFollow(crabCompanion);
+            DisableCompanionFollow(hermitCrabAlly);
+
+            StartCoroutine(AlliesFightSquidRoutine());
+        }
+
+        private void DisableCompanionFollow(Transform ally)
+        {
+            if (ally == null) return;
+            var comp = ally.GetComponent<UponHeavyTides.AI.Companion>();
+            if (comp != null) comp.enabled = false;
+            var agent = ally.GetComponent<NavMeshAgent>();
+            if (agent != null) agent.enabled = false;
+        }
+
+        private IEnumerator AlliesFightSquidRoutine()
+        {
+            float allyAttackTimer = 0f;
+            float hermitHealTimer = 0f;
+            float angle = 0f;
+
+            while (currentStage == Level2Stage.ColossalSquidFight && colossalSquid != null && !colossalSquid.IsDefeated)
+            {
+                angle += Time.deltaTime * 0.9f;
+                Vector3 sqPos = colossalSquid.transform.position;
+
+                if (hermitCrabAlly != null)
+                {
+                    Vector3 targetH = new Vector3(sqPos.x + Mathf.Cos(angle) * 5.2f, 0.25f, sqPos.z + Mathf.Sin(angle) * 5.2f);
+                    hermitCrabAlly.position = Vector3.Lerp(hermitCrabAlly.position, targetH, 3.2f * Time.deltaTime);
+                    hermitCrabAlly.LookAt(new Vector3(sqPos.x, hermitCrabAlly.position.y, sqPos.z));
+                }
+
+                if (!crabDead && crabCompanion != null)
+                {
+                    Vector3 targetC = new Vector3(sqPos.x + Mathf.Cos(angle + 2.4f) * 4.5f, 0.25f, sqPos.z + Mathf.Sin(angle + 2.4f) * 4.5f);
+                    crabCompanion.position = Vector3.Lerp(crabCompanion.position, targetC, 3.8f * Time.deltaTime);
+                    crabCompanion.LookAt(new Vector3(sqPos.x, crabCompanion.position.y, sqPos.z));
+                }
+
+                if (!colossalSquid.IsRageMode || !crabDead)
+                {
+                    allyAttackTimer += Time.deltaTime;
+                    if (allyAttackTimer >= 5.0f)
+                    {
+                        allyAttackTimer = 0f;
+                        if (hermitCrabAlly != null) colossalSquid.TakeDamage(1f, hermitCrabAlly.position);
+                        if (!crabDead && crabCompanion != null) colossalSquid.TakeDamage(2f, crabCompanion.position);
+                    }
+                }
+
+                hermitHealTimer += Time.deltaTime;
+                if (hermitHealTimer >= 30.0f)
+                {
+                    hermitHealTimer = 0f;
+                    PlayerCombat.Instance?.Heal(10f);
+                    UpdateObjective("Hermit Crab boosted your health (+10 HP)! Keep fighting!");
+                }
+
+                yield return null;
+            }
+        }
+
+        private IEnumerator CrabRageCutsceneRoutine()
+        {
+            if (crabDead) yield break;
+            crabDead = true;
+
+            colossalSquid.SetCutscenePaused(true);
+            UpdateObjective("RAGE MODE! The Colossal Squid is targeting the Crab Companion!");
+
+            Camera mainCam = Camera.main;
+            CameraTracker camTracker = mainCam != null ? mainCam.GetComponent<CameraTracker>() : null;
+            if (camTracker != null) camTracker.enabled = false;
+
+            Vector3 crabStart = crabCompanion != null ? crabCompanion.position : new Vector3(3f, 0.25f, 4f);
+            Vector3 squidPos = colossalSquid.transform.position;
+            Vector3 midPt = (crabStart + squidPos) * 0.5f;
+
+            if (mainCam != null)
+            {
+                mainCam.transform.position = midPt + new Vector3(0f, 5.5f, -12f);
+                mainCam.transform.LookAt(crabStart + Vector3.up * 1.0f);
+            }
+
+            Vector3 dirToCrab = (crabStart - squidPos);
+            dirToCrab.y = 0f;
+            if (dirToCrab.sqrMagnitude > 0.01f)
+            {
+                colossalSquid.transform.rotation = Quaternion.LookRotation(dirToCrab.normalized);
+            }
+
+            float windup = 0.6f;
+            while (windup > 0f)
+            {
+                windup -= Time.deltaTime;
+                colossalSquid.transform.Rotate(Vector3.up, -120f * Time.deltaTime);
+                yield return null;
+            }
+
+            float swipe = 0.25f;
+            while (swipe > 0f)
+            {
+                swipe -= Time.deltaTime;
+                colossalSquid.transform.Rotate(Vector3.up, 360f * Time.deltaTime);
+                yield return null;
+            }
+
+            if (crabCompanion != null)
+            {
+                float cliffX = crabStart.x >= 0f ? 19.5f : -19.5f;
+                Vector3 cliffHitPos = new Vector3(cliffX, 3.2f, crabStart.z);
+                float flyTime = 0.55f;
+                float t = 0f;
+                while (t < flyTime)
+                {
+                    t += Time.deltaTime;
+                    float k = t / flyTime;
+                    Vector3 pos = Vector3.Lerp(crabStart, cliffHitPos, k);
+                    pos.y += Mathf.Sin(k * Mathf.PI) * 3.0f;
+                    crabCompanion.position = pos;
+                    crabCompanion.Rotate(new Vector3(420f, 300f, 540f) * Time.deltaTime);
+                    if (mainCam != null)
+                    {
+                        mainCam.transform.LookAt(crabCompanion.position);
+                    }
+                    yield return null;
+                }
+
+                GameAudioManager.Instance?.PlaySFXClip(crabDeathSfx, 1.15f);
+                SpawnCrabBloodParticles(cliffHitPos);
+                StartCoroutine(FlashScreenOverlay(bloodSplatterOverlay, new Color(0.75f, 0.02f, 0.06f, 0.72f), 1.6f));
+
+                Vector3 fallPos = new Vector3(cliffX, 0.25f, cliffHitPos.z);
+                float fallT = 0f;
+                while (fallT < 0.4f)
+                {
+                    fallT += Time.deltaTime;
+                    crabCompanion.position = Vector3.Lerp(cliffHitPos, fallPos, fallT / 0.4f);
+                    yield return null;
+                }
+                crabCompanion.rotation = Quaternion.Euler(0f, crabCompanion.eulerAngles.y, 180f);
+            }
+
+            yield return new WaitForSeconds(0.9f);
+            if (camTracker != null) camTracker.enabled = true;
+            colossalSquid.SetCutscenePaused(false);
+            UpdateObjective("The Crab Companion fell in battle! Avenge them — defeat the Colossal Squid!");
+        }
+
+        private void HandleSchoolDistraction()
+        {
+            if (schoolOfFish != null)
+            {
+                var af = schoolOfFish.GetComponent<AllyFollower>();
+                if (af != null) af.enabled = false;
+                StartCoroutine(SwarmSquidRoutine());
+            }
+            UpdateObjective("The School of Fish is distracting the Squid for 5 seconds! Attack now!");
+        }
+
+        private IEnumerator SwarmSquidRoutine()
+        {
+            float t = 0f;
+            while (t < 5.0f && schoolOfFish != null && colossalSquid != null)
+            {
+                t += Time.deltaTime;
+                Vector3 target = colossalSquid.transform.position + Vector3.up * 2.8f + new Vector3(Mathf.Cos(t * 4f) * 2.2f, Mathf.Sin(t * 5f) * 0.8f, Mathf.Sin(t * 4f) * 2.2f);
+                schoolOfFish.position = Vector3.Lerp(schoolOfFish.position, target, 6f * Time.deltaTime);
+                yield return null;
+            }
+        }
+
+        private IEnumerator SquidDeathSunriseRoutine()
+        {
+            currentStage = Level2Stage.VictoryEnding;
+            if (bossBarRoot != null) bossBarRoot.SetActive(false);
+            if (colossalSquid != null) ObjectiveMarker.Remove(colossalSquid.gameObject);
+
+            if (blindScreenOverlay != null)
+            {
+                blindScreenOverlay.gameObject.SetActive(true);
+                blindScreenOverlay.color = new Color(0.95f, 0.98f, 1f, 1f);
+            }
+
+            yield return new WaitForSeconds(2.0f);
+
+            GameAudioManager.Instance?.PlayCalmMusic();
+
+            Color startFog = RenderSettings.fogColor;
+            Color sunriseFog = new Color(0.18f, 0.42f, 0.55f, 1f);
+            float startDensity = RenderSettings.fogDensity;
+            Color startAmbient = RenderSettings.ambientLight;
+            Color sunriseAmbient = new Color(0.28f, 0.38f, 0.48f, 1f);
+            Color startSunCol = mainDirectionalLight != null ? mainDirectionalLight.color : Color.white;
+            Color sunriseSunCol = new Color(1.0f, 0.78f, 0.55f);
+            float startSunInt = mainDirectionalLight != null ? mainDirectionalLight.intensity : 0.85f;
+
+            float fadeDur = 3.5f;
+            float t = 0f;
+            while (t < fadeDur)
+            {
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0f, 1f, t / fadeDur);
+                if (blindScreenOverlay != null)
+                {
+                    blindScreenOverlay.color = new Color(0.95f, 0.98f, 1f, Mathf.Clamp01(1f - k * 1.3f));
+                }
+                RenderSettings.fogColor = Color.Lerp(startFog, sunriseFog, k);
+                RenderSettings.fogDensity = Mathf.Lerp(startDensity, 0.009f, k);
+                RenderSettings.ambientLight = Color.Lerp(startAmbient, sunriseAmbient, k);
+                if (mainDirectionalLight != null)
+                {
+                    mainDirectionalLight.color = Color.Lerp(startSunCol, sunriseSunCol, k);
+                    mainDirectionalLight.intensity = Mathf.Lerp(startSunInt, 2.1f, k);
+                }
+                yield return null;
+            }
+
+            if (blindScreenOverlay != null) blindScreenOverlay.gameObject.SetActive(false);
+            UpdateObjective("<color=#FFD700>Victory!</color> Early sunrise breaks over the Coral Reef.");
+
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.StartDialogue(new List<DialogueLine>
+                {
+                    new DialogueLine
+                    {
+                        speakerName = "Hermit Crab",
+                        speakerColor = new Color(1f, 0.65f, 0.25f),
+                        text = "It's over... Look at the early sunrise breaking through the water. You saved the reef!"
+                    },
+                    new DialogueLine
+                    {
+                        speakerName = "Narrator",
+                        speakerColor = new Color(0.85f, 0.95f, 1f),
+                        text = "You awaken at your desk, resting on your notebook filled with sketches of the deep sea — ready to pursue marine biology."
+                    }
+                }, () =>
+                {
+                    if (endingOverlay != null) endingOverlay.SetActive(true);
                 });
             }
+            else if (endingOverlay != null)
+            {
+                endingOverlay.SetActive(true);
+            }
+        }
+
+        private IEnumerator FlashScreenOverlay(Image img, Color startColor, float duration)
+        {
+            if (img == null) yield break;
+            img.gameObject.SetActive(true);
+            img.color = startColor;
+            float t = 0f;
+            while (t < duration)
+            {
+                t += Time.deltaTime;
+                Color c = startColor;
+                c.a = Mathf.Lerp(startColor.a, 0f, t / duration);
+                img.color = c;
+                yield return null;
+            }
+            img.gameObject.SetActive(false);
+        }
+
+        private void SpawnCrabBloodParticles(Vector3 center)
+        {
+            GameObject psObj = new GameObject("CrabBloodSplatterVFX");
+            psObj.transform.position = center;
+            var ps = psObj.AddComponent<ParticleSystem>();
+            var main = ps.main;
+            main.duration = 1.2f;
+            main.loop = false;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(3f, 9f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.15f, 0.4f);
+            main.gravityModifier = 0.6f;
+            main.startColor = new ParticleSystem.MinMaxGradient(new Color(0.75f, 0.04f, 0.08f), new Color(0.45f, 0.02f, 0.1f));
+            main.stopAction = ParticleSystemStopAction.Destroy;
+            var emission = ps.emission;
+            emission.rateOverTime = 0f;
+            emission.SetBursts(new[] { new ParticleSystem.Burst(0f, 65) });
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.4f;
+            ps.Play();
         }
 
         private void HandlePlayerDefeated()
@@ -213,6 +688,10 @@ namespace UponHeavyTides.Level2
             if (PlayerCombat.Instance != null)
             {
                 PlayerCombat.Instance.ResetHealth();
+            }
+            if (mantisShrimp != null && !mantisShrimp.IsDefeated)
+            {
+                mantisShrimp.ResetHealth();
             }
             UpdateObjective("Caught in the tide! Back on your feet — keep fighting!");
         }
@@ -244,6 +723,21 @@ namespace UponHeavyTides.Level2
                 $"<color=#FFD700>[1] Punch</color>  |  {shieldStr}  |  <color=#77EEFF>[3] Dodge/Roll</color>  |  <color=#FF9966>[5] Kick</color>  |  {powerStr}";
         }
 
+        private Image CreateFullScreenOverlay(Transform parent, string name)
+        {
+            GameObject obj = new GameObject(name);
+            obj.transform.SetParent(parent, false);
+            var r = obj.AddComponent<RectTransform>();
+            r.anchorMin = Vector2.zero;
+            r.anchorMax = Vector2.one;
+            r.offsetMin = Vector2.zero;
+            r.offsetMax = Vector2.zero;
+            var img = obj.AddComponent<Image>();
+            img.raycastTarget = false;
+            obj.SetActive(false);
+            return img;
+        }
+
         private void BuildRuntimeHUD()
         {
             GameObject canvasObj = new GameObject("Level2_HUD_Canvas");
@@ -255,6 +749,9 @@ namespace UponHeavyTides.Level2
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920, 1080);
             canvasObj.AddComponent<GraphicRaycaster>();
+
+            bloodSplatterOverlay = CreateFullScreenOverlay(canvasObj.transform, "BloodSplatterScreenOverlay");
+            blindScreenOverlay = CreateFullScreenOverlay(canvasObj.transform, "BlindScreenOverlay");
 
             GameObject banner = new GameObject("ObjectiveBanner");
             banner.transform.SetParent(canvasObj.transform, false);
@@ -295,6 +792,7 @@ namespace UponHeavyTides.Level2
             fRect.offsetMin = Vector2.zero;
             fRect.offsetMax = Vector2.zero;
             bossFillImage = fillObj.AddComponent<Image>();
+            bossFillImage.sprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0f, 0f, 4f, 4f), new Vector2(0.5f, 0.5f));
             bossFillImage.color = new Color(0.92f, 0.22f, 0.35f, 1f);
             bossFillImage.type = Image.Type.Filled;
             bossFillImage.fillMethod = Image.FillMethod.Horizontal;
@@ -333,6 +831,30 @@ namespace UponHeavyTides.Level2
             playerStatsText.fontSize = 18;
             playerStatsText.color = Color.white;
             playerStatsText.alignment = TextAlignmentOptions.Center;
+
+            endingOverlay = new GameObject("EndingOverlay");
+            endingOverlay.transform.SetParent(canvasObj.transform, false);
+            var eRect = endingOverlay.AddComponent<RectTransform>();
+            eRect.anchorMin = Vector2.zero;
+            eRect.anchorMax = Vector2.one;
+            eRect.offsetMin = Vector2.zero;
+            eRect.offsetMax = Vector2.zero;
+            endingOverlay.AddComponent<Image>().color = new Color(0.02f, 0.08f, 0.14f, 0.92f);
+
+            GameObject endTxtObj = new GameObject("EndingTitle");
+            endTxtObj.transform.SetParent(endingOverlay.transform, false);
+            var etRect = endTxtObj.AddComponent<RectTransform>();
+            etRect.anchorMin = new Vector2(0.1f, 0.25f);
+            etRect.anchorMax = new Vector2(0.9f, 0.75f);
+            etRect.offsetMin = Vector2.zero;
+            etRect.offsetMax = Vector2.zero;
+            var endTmp = endTxtObj.AddComponent<TextMeshProUGUI>();
+            endTmp.text = "UPON HEAVY TIDES\n\n<size=28>Thank you for playing!\nInspired by the reef, a new marine biologist's journey begins.</size>";
+            endTmp.fontSize = 52;
+            endTmp.fontStyle = FontStyles.Bold;
+            endTmp.color = new Color(0.75f, 0.95f, 1f);
+            endTmp.alignment = TextAlignmentOptions.Center;
+            endingOverlay.SetActive(false);
         }
     }
 }

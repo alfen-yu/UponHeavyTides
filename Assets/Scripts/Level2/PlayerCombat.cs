@@ -16,9 +16,10 @@ namespace UponHeavyTides.Level2
 
         [Header("Attacks")]
         [SerializeField] private float punchRange = 3.8f;
-        [SerializeField] private float punchDamage = 20f;
-        [SerializeField] private float kickDamage = 40f;
-        [SerializeField] private float powerStrikeDamage = 45f;
+        [SerializeField] private float punchDamage = 5f;
+        [SerializeField] private float kickDamage = 10f;
+        [SerializeField] private float powerStrikeDamage = 15f;
+        [SerializeField] private float basicHitChance = 0.5f;
         [SerializeField] private float attackCooldown = 0.55f;
 
         [Header("Dodge Roll")]
@@ -26,8 +27,12 @@ namespace UponHeavyTides.Level2
         [SerializeField] private float rollDuration = 0.35f;
         [SerializeField] private float rollCooldown = 1.0f;
 
+        [Header("Shield Visual")]
+        [SerializeField] private Texture2D shieldTexture;
+
         [Header("Audio")]
-        [SerializeField] private AudioClip punchSfx;
+        [SerializeField] private AudioClip rollSfx;
+        [SerializeField] private AudioClip powerPunchSfx;
         [SerializeField] private AudioClip shieldBreakSfx;
 
         public float MaxHp => maxHp;
@@ -75,19 +80,19 @@ namespace UponHeavyTides.Level2
             if ((kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) &&
                 Time.time >= lastAttackTime + attackCooldown)
             {
-                PerformAttack(punchDamage, "Punch", false);
+                PerformAttack(punchDamage, "Punch", false, basicHitChance);
             }
 
             if ((kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) &&
                 Time.time >= lastAttackTime + attackCooldown)
             {
-                PerformAttack(kickDamage, "Kick", false);
+                PerformAttack(kickDamage, "Kick", false, basicHitChance);
             }
 
             if ((kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) &&
                 GameState.HasPowerStrike && Time.time >= lastAttackTime + attackCooldown)
             {
-                PerformAttack(powerStrikeDamage, "PowerStrike", true);
+                PerformAttack(powerStrikeDamage, "PowerStrike", true, basicHitChance);
             }
 
             if ((kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) &&
@@ -103,6 +108,12 @@ namespace UponHeavyTides.Level2
             OnStatsChanged?.Invoke();
         }
 
+        public void Heal(float amount)
+        {
+            CurrentHp = Mathf.Min(maxHp, CurrentHp + amount);
+            OnStatsChanged?.Invoke();
+        }
+
         private void SetShieldActive(bool active)
         {
             IsShielding = active;
@@ -112,16 +123,30 @@ namespace UponHeavyTides.Level2
             }
         }
 
-        private void PerformAttack(float dmg, string animTrigger, bool spawnStars)
+        private void PerformAttack(float dmg, string animTrigger, bool isPowerPunch, float hitChance)
         {
             lastAttackTime = Time.time;
             TriggerAnimatorIfExists(animTrigger);
-            GameAudioManager.Instance?.PlaySFXClip(punchSfx, spawnStars ? 1.0f : 0.8f);
+
+            if (isPowerPunch)
+            {
+                GameAudioManager.Instance?.PlaySFXClip(powerPunchSfx, 1.0f);
+            }
+            else
+            {
+                GameAudioManager.Instance?.PlayJumpSFX();
+            }
+
+            if (hitChance < 1f && UnityEngine.Random.value > hitChance)
+            {
+                return;
+            }
 
             Vector3 origin = transform.position + Vector3.up * 1.0f;
             Vector3 hitCenter = origin + transform.forward * (punchRange * 0.55f);
 
             bool landedHit = false;
+            Vector3 vfxPoint = hitCenter;
             Collider[] hits = Physics.OverlapSphere(hitCenter, punchRange * 0.72f);
             foreach (var col in hits)
             {
@@ -132,6 +157,7 @@ namespace UponHeavyTides.Level2
                 {
                     mantis.TakeDamage(dmg, transform.position);
                     landedHit = true;
+                    vfxPoint = mantis.transform.position + Vector3.up * 1.1f;
                 }
 
                 var squid = col.GetComponentInParent<ColossalSquidBoss>();
@@ -139,19 +165,43 @@ namespace UponHeavyTides.Level2
                 {
                     squid.TakeDamage(dmg, transform.position);
                     landedHit = true;
+                    vfxPoint = squid.GetBodyCenterWorld();
                 }
 
                 var coral = col.GetComponentInParent<DestructibleCoral>();
-                if (coral != null && !coral.IsShattered && spawnStars)
+                if (coral != null && !coral.IsShattered && isPowerPunch)
                 {
                     coral.Shatter(transform.position, 1.1f);
                     landedHit = true;
                 }
             }
 
-            if (spawnStars)
+            if (!landedHit)
             {
-                SpawnStarImpactVFX(landedHit ? hitCenter : origin + transform.forward * 1.4f, landedHit ? 1.3f : 0.85f);
+                var squid = FindFirstObjectByType<ColossalSquidBoss>();
+                if (squid != null && !squid.IsDefeated)
+                {
+                    Vector3 sqCenter = squid.GetBodyCenterWorld();
+                    float flatDist = Vector2.Distance(
+                        new Vector2(transform.position.x, transform.position.z),
+                        new Vector2(sqCenter.x, sqCenter.z)
+                    );
+                    float rootDist = Vector2.Distance(
+                        new Vector2(transform.position.x, transform.position.z),
+                        new Vector2(squid.transform.position.x, squid.transform.position.z)
+                    );
+                    if (Mathf.Min(flatDist, rootDist) <= 6.5f)
+                    {
+                        squid.TakeDamage(dmg, transform.position);
+                        landedHit = true;
+                        vfxPoint = sqCenter;
+                    }
+                }
+            }
+
+            if (landedHit)
+            {
+                SpawnStarImpactVFX(vfxPoint, isPowerPunch ? 1.35f : 0.95f);
             }
         }
 
@@ -161,6 +211,7 @@ namespace UponHeavyTides.Level2
             lastRollTime = Time.time;
             lastDamageTime = Time.time;
             TriggerAnimatorIfExists("Roll");
+            GameAudioManager.Instance?.PlaySFXClip(rollSfx, 0.9f);
 
             Vector3 dir = transform.forward;
             dir.y = 0f;
@@ -230,38 +281,64 @@ namespace UponHeavyTides.Level2
 
         private void CreateHandShieldVisual()
         {
-            shieldVisual = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            shieldVisual.name = "ShieldPlaceholderVisual";
+            shieldVisual = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            shieldVisual.name = "Shield_v2_38_Hand";
             Destroy(shieldVisual.GetComponent<Collider>());
 
             Transform handBone = animator != null && animator.isHuman
-                ? animator.GetBoneTransform(HumanBodyBones.LeftHand)
+                ? (animator.GetBoneTransform(HumanBodyBones.LeftLowerArm) ?? animator.GetBoneTransform(HumanBodyBones.LeftHand))
                 : null;
 
             if (handBone != null)
             {
                 shieldVisual.transform.SetParent(handBone, false);
-                shieldVisual.transform.localPosition = new Vector3(0.06f, 0.04f, 0.08f);
-                shieldVisual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                shieldVisual.transform.localScale = new Vector3(0.55f, 0.06f, 0.55f);
+                float parentScale = Mathf.Max(0.01f, handBone.lossyScale.x);
+                float worldSize = 0.9f;
+                shieldVisual.transform.localPosition = new Vector3(0.06f / parentScale, 0.14f / parentScale, 0.10f / parentScale);
+                shieldVisual.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                shieldVisual.transform.localScale = Vector3.one * (worldSize / parentScale);
             }
             else
             {
                 shieldVisual.transform.SetParent(transform, false);
                 shieldVisual.transform.localPosition = new Vector3(-0.45f, 0.9f, 0.45f);
-                shieldVisual.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-                shieldVisual.transform.localScale = new Vector3(0.6f, 0.06f, 0.6f);
+                shieldVisual.transform.localRotation = Quaternion.identity;
+                shieldVisual.transform.localScale = new Vector3(0.9f, 0.9f, 0.9f);
             }
 
             Shader urpLit = Shader.Find("Universal Render Pipeline/Lit");
             if (urpLit != null)
             {
                 Material mat = new Material(urpLit);
-                mat.SetColor("_BaseColor", new Color(1f, 0.8f, 0.25f, 0.78f));
-                mat.SetColor("_EmissionColor", new Color(1f, 0.72f, 0.15f) * 1.2f);
-                mat.EnableKeyword("_EMISSION");
+                if (shieldTexture != null)
+                {
+                    mat.SetTexture("_BaseMap", shieldTexture);
+                    mat.SetTexture("_EmissionMap", shieldTexture);
+                    mat.SetFloat("_AlphaClip", 1f);
+                    mat.SetFloat("_Cutoff", 0.3f);
+                    mat.EnableKeyword("_ALPHATEST_ON");
+                    mat.SetInt("_Cull", (int)UnityEngine.Rendering.CullMode.Off);
+                    mat.SetColor("_BaseColor", Color.white);
+                    mat.SetColor("_EmissionColor", new Color(0.55f, 0.85f, 1f) * 0.8f);
+                    mat.EnableKeyword("_EMISSION");
+                }
+                else
+                {
+                    mat.SetColor("_BaseColor", new Color(1f, 0.8f, 0.25f, 0.85f));
+                }
                 shieldVisual.GetComponent<Renderer>().sharedMaterial = mat;
             }
+
+            GameObject shieldLightObj = new GameObject("ShieldGlowLight");
+            shieldLightObj.transform.SetParent(shieldVisual.transform, false);
+            shieldLightObj.transform.localPosition = Vector3.zero;
+            var shieldLight = shieldLightObj.AddComponent<Light>();
+            shieldLight.type = LightType.Point;
+            shieldLight.color = new Color(0.45f, 0.92f, 1f);
+            shieldLight.intensity = 4.0f;
+            shieldLight.range = 4.5f;
+            shieldLight.shadows = LightShadows.None;
+
             shieldVisual.SetActive(false);
         }
 

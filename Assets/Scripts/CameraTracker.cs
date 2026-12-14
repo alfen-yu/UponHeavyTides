@@ -70,19 +70,18 @@ public class CameraTracker : MonoBehaviour
 
     private void Update()
     {
+        if (UponHeavyTides.Core.PauseMenu.Instance != null && UponHeavyTides.Core.PauseMenu.Instance.IsPaused)
+        {
+            isCursorLocked = false;
+            return;
+        }
         HandleCursorLockToggle();
         HandleMouseLook();
     }
 
     private void HandleCursorLockToggle()
     {
-        var keyboard = Keyboard.current;
         var mouse = Mouse.current;
-
-        if (keyboard != null && keyboard.escapeKey.wasPressedThisFrame)
-        {
-            LockCursor(!isCursorLocked);
-        }
 
         if (!isCursorLocked && mouse != null && mouse.leftButton.wasPressedThisFrame)
         {

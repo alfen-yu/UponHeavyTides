@@ -224,23 +224,5 @@ namespace UponHeavyTides.Level0
             collectiblesCounterText.alignment = TextAlignmentOptions.Center;
             collectiblesCounterText.text = $"Shallows Relics: {collectiblesCollected}/{totalCollectibles}";
         }
-
-        private void Update()
-        {
-            if (hasDiscoveredClue)
-            {
-                if (DialogueManager.Instance != null && DialogueManager.Instance.IsDialogueActive)
-                {
-                    return;
-                }
-
-                var kb = UnityEngine.InputSystem.Keyboard.current;
-                bool enterPressed = kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame);
-                if (enterPressed)
-                {
-                    UnityEngine.SceneManagement.SceneManager.LoadScene("Level1");
-                }
-            }
-        }
     }
 }
