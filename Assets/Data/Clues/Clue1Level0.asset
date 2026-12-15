@@ -13,5 +13,7 @@ MonoBehaviour:
   m_Name: Clue1Level0
   m_EditorClassIdentifier: Assembly-CSharp::UponHeavyTides.Notebook.Clue
   clueId: level0_sucker
-  clueTitle: Beak & Mouth
-  clueDescription: The monster has a large sucker that is lined with swiveling hooks
+  clueTitle: Enormous Eyes
+  clueDescription: The monster has the largest eyes in the animal kingdom, so they
+    see even in near darkness
+  sketchPiece: {fileID: 21300000, guid: 7ed363a74efb5754db7431000c281d56, type: 3}

@@ -152,8 +152,10 @@ namespace UponHeavyTides.Level2
         private IEnumerator DescendToGroundRoutine()
         {
             state = SquidState.Intro;
+            Vector3 startPos = transform.position;
+            Vector3 fightStartPos = new Vector3(startPos.x, 0.85f, startPos.z);
             Quaternion startRot = transform.rotation;
-            Quaternion fightStartRot = Quaternion.Euler(0f, 180f, 18f);
+            Quaternion fightStartRot = Quaternion.Euler(0f, 180f, 12f);
 
             float t = 0f;
             float dur = 1.4f;
@@ -161,11 +163,12 @@ namespace UponHeavyTides.Level2
             {
                 t += Time.deltaTime;
                 float k = Mathf.SmoothStep(0f, 1f, t / dur);
+                transform.position = Vector3.Lerp(startPos, fightStartPos, k);
                 transform.rotation = Quaternion.Slerp(startRot, fightStartRot, k);
                 AnimateTentacles(0.9f, 4.5f);
-                TrackGroundHeight(0.25f, 8f);
                 yield return null;
             }
+            transform.position = fightStartPos;
             state = SquidState.Stalk;
         }
 
@@ -214,7 +217,13 @@ namespace UponHeavyTides.Level2
             float freq = state == SquidState.TentacleWindup ? 2.4f : (IsRageMode ? 1.6f : 1.0f);
             float amp = state == SquidState.TentacleSlam ? 10.0f : (IsRageMode ? 6.5f : 4.5f);
             AnimateTentacles(freq, amp);
-            TrackGroundHeight(0.25f, 6f);
+            if (state != SquidState.Intro && state != SquidState.CutscenePaused)
+            {
+                Vector3 p = transform.position;
+                p.y = Mathf.Lerp(p.y, 0.85f, 4f * Time.deltaTime);
+                if (p.y < 0.65f) p.y = 0.65f;
+                transform.position = p;
+            }
 
             if (state == SquidState.Intro || state == SquidState.CutscenePaused) return;
 
@@ -451,7 +460,9 @@ namespace UponHeavyTides.Level2
                 GameObject psObj = new GameObject($"SquidDeathBurst_{i}");
                 psObj.transform.position = center + UnityEngine.Random.insideUnitSphere * 1.5f;
                 var ps = psObj.AddComponent<ParticleSystem>();
+                ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 var main = ps.main;
+                main.playOnAwake = false;
                 main.duration = 1.6f;
                 main.loop = false;
                 main.startLifetime = new ParticleSystem.MinMaxCurve(1.0f, 2.2f);
@@ -475,7 +486,9 @@ namespace UponHeavyTides.Level2
             GameObject psObj = new GameObject("SquidSlamShockwave");
             psObj.transform.position = center;
             var ps = psObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 0.5f;
             main.loop = false;
             main.startLifetime = 0.55f;

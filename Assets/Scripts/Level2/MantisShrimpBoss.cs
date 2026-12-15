@@ -403,7 +403,9 @@ namespace UponHeavyTides.Level2
             GameObject vfxObj = new GameObject("MantisPunchShockwave");
             vfxObj.transform.position = center;
             var ps = vfxObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 0.4f;
             main.loop = false;
             main.startLifetime = 0.45f;

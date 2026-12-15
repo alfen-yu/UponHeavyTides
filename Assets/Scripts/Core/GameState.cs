@@ -10,6 +10,7 @@ namespace UponHeavyTides.Core
         public static bool HasLightAbility { get; set; } = true;
         public static bool HasPowerStrike { get; set; } = false;
         public static bool ProtectedSchoolOfFish { get; set; } = true;
+        public static bool BringCrabToLevel2 { get; set; } = true;
 
         public static void ResetLevel2CombatState()
         {

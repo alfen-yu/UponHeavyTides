@@ -11,7 +11,7 @@ namespace UponHeavyTides.Level0
         [Header("Clue Details")]
         [SerializeField] private string clueTitle = "Monster Clue Recorded";
         [TextArea(2, 4)]
-        [SerializeField] private string clueContent = "The monster has a colossal sucker that is lined with swiveling hooks.";
+        [SerializeField] private string clueContent = "The monster has the largest eyes in the animal kingdom, so they see even in near darkness";
 
         [Header("Blocking Rock Check")]
         [SerializeField] private Transform blockingBoulder;
@@ -20,6 +20,7 @@ namespace UponHeavyTides.Level0
         [Header("Notebook")][SerializeField] private Clue clue;
 
         private bool hasDiscovered = false;
+        private bool hasShownBoulderHint = false;
         private Vector3 initialBoulderPos;
         private bool boulderFound = false;
 
@@ -90,11 +91,14 @@ namespace UponHeavyTides.Level0
                 float distMoved = Vector3.Distance(blockingBoulder.position, initialBoulderPos);
                 if (distMoved < requiredClearDistance)
                 {
-                    if (DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive)
+                    if (!hasShownBoulderHint && DialogueManager.Instance != null && !DialogueManager.Instance.IsDialogueActive)
                     {
+                        hasShownBoulderHint = true;
                         DialogueManager.Instance.StartDialogue(
                             "There's something carved into this cliff behind the heavy boulder! Walk into the boulder to push it aside!",
-                            "Crab Companion"
+                            "Crab Companion",
+                            null,
+                            false
                         );
                     }
                     return;

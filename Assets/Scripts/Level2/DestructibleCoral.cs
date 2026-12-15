@@ -62,7 +62,9 @@ namespace UponHeavyTides.Level2
             psObj.transform.position = center;
 
             var ps = psObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 0.6f;
             main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);

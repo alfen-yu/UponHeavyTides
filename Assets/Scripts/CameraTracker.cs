@@ -75,6 +75,10 @@ public class CameraTracker : MonoBehaviour
             isCursorLocked = false;
             return;
         }
+        if (UponHeavyTides.Level0.DialogueManager.Instance != null && UponHeavyTides.Level0.DialogueManager.Instance.IsCharacterDialogueActive)
+        {
+            return;
+        }
         HandleCursorLockToggle();
         HandleMouseLook();
     }

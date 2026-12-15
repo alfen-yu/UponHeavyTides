@@ -15,3 +15,4 @@ MonoBehaviour:
   clueId: level2_body
   clueTitle: Tentacles and Large Body
   clueDescription: The monster has strong hooked tentacles and a powerful body
+  sketchPiece: {fileID: 21300000, guid: f1eba68b7d6bdae40ac71b17b0a44a12, type: 3}

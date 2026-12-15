@@ -35,10 +35,9 @@ namespace UponHeavyTides.Notebook
             description.text = clue.Description;
             description.gameObject.SetActive(true);
             title.ForceMeshUpdate();
-            FitStrike();
+            SetFill(strike, 0f);
 
             if (views == 0) StartCoroutine(WriteIn(delay));
-            else if (views == 1) StartCoroutine(CrossOff(delay));
             else ShowDone();
         }
 
@@ -57,10 +56,10 @@ namespace UponHeavyTides.Notebook
         {
             title.maxVisibleCharacters = 9999;
             description.maxVisibleCharacters = 9999;
-            title.alpha = DoneAlpha;
-            description.alpha = DoneAlpha;
+            title.alpha = 1f;
+            description.alpha = 1f;
             SetFill(cross, 1f);
-            SetFill(strike, 1f);
+            SetFill(strike, 0f);
         }
 
         private IEnumerator WriteIn(float delay)
@@ -74,6 +73,7 @@ namespace UponHeavyTides.Notebook
 
             yield return new WaitForSecondsRealtime(delay);
 
+            yield return Fill(cross, 0.25f);
             yield return Type(title, titleCharsPerSecond);
             yield return Type(description, descriptionCharsPerSecond);
         }

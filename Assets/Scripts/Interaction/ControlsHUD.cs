@@ -132,6 +132,7 @@ namespace UponHeavyTides.Interaction
                 "<color=#FFD700>[Mouse]</color> Look Around\n" +
                 "<color=#FFD700>[Space]</color> Jump\n" +
                 "<color=#FFD700>[E]</color> Talk / Continue\n" +
+                "<color=#FFD700>[N]</color> Open/Close Notebook\n" +
                 "<color=#A0D8EF>[H]</color> Toggle Controls (3s)";
         }
 

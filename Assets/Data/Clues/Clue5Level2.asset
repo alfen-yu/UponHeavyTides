@@ -16,3 +16,4 @@ MonoBehaviour:
   clueTitle: 3 Hearts and Blue Blood
   clueDescription: The monster has 3 hearts and blue blood, which lets it survive
     in the cold and pressure
+  sketchPiece: {fileID: 21300000, guid: bc0cb5ea77fcf0545a145a93fa2b4b84, type: 3}

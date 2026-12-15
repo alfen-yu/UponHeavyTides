@@ -67,6 +67,18 @@ namespace UponHeavyTides.Player
         {
             if (characterController == null) return;
 
+            if (UponHeavyTides.Level0.DialogueManager.Instance != null &&
+                UponHeavyTides.Level0.DialogueManager.Instance.IsCharacterDialogueActive)
+            {
+                horizontalVelocity = Vector3.zero;
+                verticalVelocity = 0f;
+                if (animator != null)
+                {
+                    animator.SetFloat("Speed", 0f);
+                }
+                return;
+            }
+
             if (transform.position.y < -15f)
             {
                 characterController.enabled = false;

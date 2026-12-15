@@ -117,7 +117,8 @@ namespace UponHeavyTides.Level0
         {
             hasDiscoveredClue = true;
             UponHeavyTides.Core.GameAudioManager.Instance?.PlayClueRevealSFX();
-            UpdateObjective("<color=#00FFCC>Clue Recorded!</color> Monster sucker mark found! Press [Enter] to enter Level 1.");
+            if (cluePopupPanel != null) cluePopupPanel.SetActive(false);
+            UpdateObjective("<color=#00FFCC>Clue Recorded in Notebook!</color> Press [N] to open your notebook, then enter the glowing tunnel.");
 
             Level0Save.Save(collectiblesCollected, hasMetElderTurtle, hasDiscoveredClue);
 
@@ -134,13 +135,7 @@ namespace UponHeavyTides.Level0
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.65f, 0.3f),
-                        text = "Look at that massive hooked sucker scar! Your notebook recorded the first monster clue."
-                    },
-                    new DialogueLine
-                    {
-                        speakerName = "Crab Companion",
-                        speakerColor = new Color(1f, 0.65f, 0.3f),
-                        text = "Press [Enter] whenever you're ready to head into the Kelp Forest!"
+                        text = "Look at those strange markings! Your notebook just recorded the first clue — check your notebook, then head into the glowing tunnel!"
                     }
                 });
             }

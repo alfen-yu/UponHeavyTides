@@ -101,8 +101,42 @@ namespace UponHeavyTides.Level2
                 comp.FollowPlayer();
             }
 
-            UpdateObjective("Coral Reef: Walk into the glowing flowers and explore toward the center plant.");
+            if (!GameState.BringCrabToLevel2 && crabCompanion != null)
+            {
+                crabCompanion.gameObject.SetActive(false);
+                crabDead = true;
+            }
+
+            UpdateObjective("Coral Reef: Speak with the School of Fish and explore toward the center plant.");
             RefreshPlayerStatsHUD();
+            StartCoroutine(TriggerSchoolEntryClueRoutine());
+        }
+
+        private IEnumerator TriggerSchoolEntryClueRoutine()
+        {
+            if (PlayerMovement.Instance != null)
+            {
+                Vector3 startPos = PlayerMovement.Instance.transform.position;
+                while (PlayerMovement.Instance != null &&
+                       Vector3.Distance(startPos, PlayerMovement.Instance.transform.position) < 2.5f)
+                {
+                    yield return null;
+                }
+            }
+            yield return new WaitForSeconds(0.25f);
+            GameEvents.RaiseClueCollected(bodyClue);
+            if (DialogueManager.Instance != null)
+            {
+                DialogueManager.Instance.StartDialogue(new List<DialogueLine>
+                {
+                    new DialogueLine
+                    {
+                        speakerName = "School of Fish",
+                        speakerColor = new Color(0.4f, 0.85f, 1f),
+                        text = "Remember what you've learned — the monster has strong, hooked tentacles and a powerful body. Check your notebook!"
+                    }
+                });
+            }
         }
 
         private void ApplyAfterSunsetLighting()
@@ -200,7 +234,6 @@ namespace UponHeavyTides.Level2
         private void TriggerFlowerWarningDialogue()
         {
             flowerDialogueTriggered = true;
-            GameEvents.RaiseClueCollected(bodyClue);
             currentStage = Level2Stage.ExploreToCenter;
 
             if (DialogueManager.Instance != null)
@@ -280,14 +313,34 @@ namespace UponHeavyTides.Level2
                     {
                         speakerName = "Crab Companion",
                         speakerColor = new Color(1f, 0.75f, 0.3f),
-                        text = $"You defeated the Mantis Shrimp! Power Strike is now unlocked on key [4]! {schoolNote}"
+                        text = $"You defeated the Mantis Shrimp! {schoolNote} Check your notebook for the final clue!"
                     }
-                }, BeginColossalSquidEntrance);
+                }, () => StartCoroutine(WaitForNotebookClosedThenSquidRoutine()));
             }
             else
             {
-                BeginColossalSquidEntrance();
+                StartCoroutine(WaitForNotebookClosedThenSquidRoutine());
             }
+        }
+
+        private IEnumerator WaitForNotebookClosedThenSquidRoutine()
+        {
+            var nb = UponHeavyTides.Notebook.NotebookView.Instance;
+            if (nb != null)
+            {
+                UpdateObjective("<color=#00FFCC>Final Clue Recorded!</color> Open and close your Notebook [N] to face the Colossal Squid.");
+                bool openedOnce = nb.IsOpen;
+                while (!openedOnce)
+                {
+                    if (nb.IsOpen) openedOnce = true;
+                    yield return null;
+                }
+                while (nb.IsOpen)
+                {
+                    yield return null;
+                }
+            }
+            BeginColossalSquidEntrance();
         }
 
         private void BeginColossalSquidEntrance()
@@ -458,7 +511,7 @@ namespace UponHeavyTides.Level2
 
         private IEnumerator CrabRageCutsceneRoutine()
         {
-            if (crabDead) yield break;
+            if (crabDead || !GameState.BringCrabToLevel2 || crabCompanion == null || !crabCompanion.gameObject.activeInHierarchy) yield break;
             crabDead = true;
 
             colossalSquid.SetCutscenePaused(true);
@@ -624,21 +677,8 @@ namespace UponHeavyTides.Level2
                         speakerName = "Hermit Crab",
                         speakerColor = new Color(1f, 0.65f, 0.25f),
                         text = "It's over... Look at the early sunrise breaking through the water. You saved the reef!"
-                    },
-                    new DialogueLine
-                    {
-                        speakerName = "Narrator",
-                        speakerColor = new Color(0.85f, 0.95f, 1f),
-                        text = "You awaken at your desk, resting on your notebook filled with sketches of the deep sea — ready to pursue marine biology."
                     }
-                }, () =>
-                {
-                    if (endingOverlay != null) endingOverlay.SetActive(true);
                 });
-            }
-            else if (endingOverlay != null)
-            {
-                endingOverlay.SetActive(true);
             }
         }
 
@@ -664,7 +704,9 @@ namespace UponHeavyTides.Level2
             GameObject psObj = new GameObject("CrabBloodSplatterVFX");
             psObj.transform.position = center;
             var ps = psObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 1.2f;
             main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);

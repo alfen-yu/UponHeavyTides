@@ -36,11 +36,11 @@ RectTransform:
   - {fileID: 7020095679431485394}
   m_Father: {fileID: 4200283460790915955}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 1, y: 1}
-  m_AnchorMax: {x: 1, y: 1}
-  m_AnchoredPosition: {x: -60.000122, y: -60.00003}
+  m_AnchorMin: {x: 0, y: 0}
+  m_AnchorMax: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 36, y: 36}
   m_SizeDelta: {x: 120, y: 120}
-  m_Pivot: {x: 0.5, y: 0.5}
+  m_Pivot: {x: 0, y: 0}
 --- !u!222 &7436893387972780766
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -1893,6 +1893,7 @@ MonoBehaviour:
     m_Flags: 0
   firstAnimationDelay: 0.4
   gapBetweenAnimations: 1.6
+  openPanelScale: 0.64
 --- !u!1 &3366818619988154403
 GameObject:
   m_ObjectHideFlags: 0

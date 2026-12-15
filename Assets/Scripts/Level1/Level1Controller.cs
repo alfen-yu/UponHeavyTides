@@ -180,6 +180,17 @@ namespace UponHeavyTides.Level1
                 }
             }
 
+            if (!hasReturnedShell && hermitCrabObj != null)
+            {
+                Vector3 toPlayer = playerT.position - hermitCrabObj.position;
+                toPlayer.y = 0f;
+                if (toPlayer.sqrMagnitude > 0.01f)
+                {
+                    Quaternion targetRot = Quaternion.LookRotation(toPlayer.normalized);
+                    hermitCrabObj.rotation = Quaternion.Slerp(hermitCrabObj.rotation, targetRot, 5f * Time.deltaTime);
+                }
+            }
+
             if (hasFoundShell && hasDiscoveredClue && !hasReturnedShell && hermitCrabObj != null)
             {
                 float dist = Vector3.Distance(playerT.position, hermitCrabObj.position);
@@ -432,7 +443,7 @@ namespace UponHeavyTides.Level1
                 if (DialogueManager.Instance != null)
                 {
                     DialogueManager.Instance.StartDialogue(
-                        "Look at that carved mark - the beast has a colossal beak! Now let's grab the Golden Shell from the central chamber.",
+                        "Look at that carved mark - the monster has a colossal sucker that is lined with swiveling hooks! Check your notebook!",
                         "Crab Companion"
                     );
                 }
@@ -475,18 +486,22 @@ namespace UponHeavyTides.Level1
                     },
                     new DialogueLine
                     {
-                        speakerName = "Crab Companion",
-                        speakerColor = new Color(1f, 0.75f, 0.3f),
-                        text = "We also found the second clue - the beast has a colossal razor-sharp beak."
-                    },
-                    new DialogueLine
-                    {
                         speakerName = "Hermit Crab",
                         speakerColor = new Color(1f, 0.55f, 0.3f),
-                        text = "Thank you, heroes of the shallows! Safe travels ahead!"
+                        text = "Thank you, friends! Word of advice: the entity that haunts us lives in deep, cold water and ambushes its prey from the dark."
                     }
                 }, () =>
                 {
+                    if (hermitCrabObj != null)
+                    {
+                        foreach (var col in hermitCrabObj.GetComponentsInChildren<Collider>(true))
+                        {
+                            col.isTrigger = true;
+                        }
+                        var comp = hermitCrabObj.GetComponent<UponHeavyTides.AI.Companion>() ??
+                                   hermitCrabObj.gameObject.AddComponent<UponHeavyTides.AI.Companion>();
+                        comp.FollowPlayer();
+                    }
                     UponHeavyTides.Interaction.ScenePortalTunnel.UnlockAllInScene();
                     UpdateObjective("<color=#00FFCC>Objective Complete!</color> Enter the glowing tunnel to reach the Coral Reef.");
                 });

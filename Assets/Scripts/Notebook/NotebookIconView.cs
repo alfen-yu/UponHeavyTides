@@ -15,7 +15,6 @@ namespace UponHeavyTides.Notebook
         [SerializeField] private float writeDuration = 1.5f;
         [SerializeField] private float pulseSpeed = 3f;
 
-        // initialising the state for the notebook
         private NotebookState state = NotebookState.Hidden;
         private float stateTimer;
         private RectTransform rect;

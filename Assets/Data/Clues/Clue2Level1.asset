@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: Clue2Level1
   m_EditorClassIdentifier: Assembly-CSharp::UponHeavyTides.Notebook.Clue
   clueId: level1_eyes
-  clueTitle: Enormous Eyes
-  clueDescription: The monster has the largest eyes in the animal kingdom, so they
-    see even in near darkness
+  clueTitle: Hooked Sucker
+  clueDescription: The monster has a colossal sucker that is lined with swiveling
+    hooks
+  sketchPiece: {fileID: 0}

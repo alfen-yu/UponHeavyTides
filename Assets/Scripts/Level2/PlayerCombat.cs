@@ -64,7 +64,7 @@ namespace UponHeavyTides.Level2
         private void Update()
         {
             if (UponHeavyTides.Level0.DialogueManager.Instance != null &&
-                UponHeavyTides.Level0.DialogueManager.Instance.IsDialogueActive)
+                UponHeavyTides.Level0.DialogueManager.Instance.IsCharacterDialogueActive)
             {
                 SetShieldActive(false);
                 return;
@@ -348,7 +348,9 @@ namespace UponHeavyTides.Level2
             vfxObj.transform.position = position;
 
             var ps = vfxObj.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = ps.main;
+            main.playOnAwake = false;
             main.duration = 0.45f;
             main.loop = false;
             main.startLifetime = new ParticleSystem.MinMaxCurve(0.28f, 0.55f);

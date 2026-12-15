@@ -16,3 +16,4 @@ MonoBehaviour:
   clueTitle: Ambushes in Deep Water
   clueDescription: The monster lives in deep, cold water and ambushes its prey from
     the dark
+  sketchPiece: {fileID: 21300000, guid: 205f2c92c2a54744cb94789bdc182046, type: 3}

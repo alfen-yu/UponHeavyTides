@@ -21,7 +21,7 @@ namespace UponHeavyTides.Level0
         public static DialogueManager Instance { get; private set; }
         public static DialogueManager instance => Instance;
 
-        public void StartDialogue(string dialogue, string speaker = "Guide", Action onComplete = null)
+        public void StartDialogue(string dialogue, string speaker = "Guide", Action onComplete = null, bool lockControls = true)
         {
             var line = new DialogueLine
             {
@@ -29,7 +29,7 @@ namespace UponHeavyTides.Level0
                 text = dialogue,
                 speakerColor = Color.cyan
             };
-            StartDialogue(new List<DialogueLine> { line }, onComplete);
+            StartDialogue(new List<DialogueLine> { line }, onComplete, lockControls);
         }
 
         [Header("UI References")]
@@ -43,11 +43,13 @@ namespace UponHeavyTides.Level0
 
         private Queue<DialogueLine> linesQueue = new Queue<DialogueLine>();
         private bool isTyping = false;
+        private bool lockControlsCurrent = true;
         private string currentFullLine = "";
         private Action onDialogueCompleted;
         private Coroutine typingCoroutine;
 
         public bool IsDialogueActive => dialoguePanel != null && dialoguePanel.activeSelf;
+        public bool IsCharacterDialogueActive => IsDialogueActive && lockControlsCurrent;
 
         private void Awake()
         {
@@ -77,14 +79,7 @@ namespace UponHeavyTides.Level0
             var keyboard = Keyboard.current;
             if (keyboard != null)
             {
-                advancePressed = keyboard.eKey.wasPressedThisFrame ||
-                                 keyboard.spaceKey.wasPressedThisFrame ||
-                                 keyboard.enterKey.wasPressedThisFrame;
-            }
-            var mouse = Mouse.current;
-            if (!advancePressed && mouse != null)
-            {
-                advancePressed = mouse.leftButton.wasPressedThisFrame;
+                advancePressed = keyboard.eKey.wasPressedThisFrame;
             }
 
             if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
@@ -111,14 +106,20 @@ namespace UponHeavyTides.Level0
             }
         }
 
-        public void StartDialogue(IEnumerable<DialogueLine> lines, Action onComplete = null)
+        public void StartDialogue(IEnumerable<DialogueLine> lines, Action onComplete = null, bool lockControls = true)
         {
             linesQueue.Clear();
+            bool hasCharacterSpeaker = false;
             foreach (var line in lines)
             {
                 linesQueue.Enqueue(line);
+                if (IsCharacterSpeaker(line.speakerName))
+                {
+                    hasCharacterSpeaker = true;
+                }
             }
 
+            lockControlsCurrent = lockControls && hasCharacterSpeaker;
             onDialogueCompleted = onComplete;
 
             if (dialoguePanel != null)
@@ -162,6 +163,14 @@ namespace UponHeavyTides.Level0
             }
 
             isTyping = false;
+        }
+
+        private static bool IsCharacterSpeaker(string speaker)
+        {
+            if (string.IsNullOrEmpty(speaker)) return false;
+            string s = speaker.ToLowerInvariant();
+            return s.Contains("crab") || s.Contains("turtle") || s.Contains("fish") ||
+                   s.Contains("hermit") || s.Contains("squid") || s == "you";
         }
 
         private void EndDialogue()
@@ -235,7 +244,7 @@ namespace UponHeavyTides.Level0
             promptText.fontSize = 16;
             promptText.alignment = TextAlignmentOptions.Right;
             promptText.color = new Color(0.8f, 0.9f, 1f, 0.6f);
-            promptText.text = "Press [E] / [Space] to continue  |  [Tab] Skip >";
+            promptText.text = "Press [E] to continue  |  [Tab] Skip >";
         }
     }
 }
