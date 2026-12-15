@@ -23,7 +23,7 @@ namespace UponHeavyTides.Level2
         }
 
         [Header("Stats")]
-        [SerializeField] private float maxHp = 500f;
+        [SerializeField] private float maxHp = 1000f;
         [SerializeField] private float moveSpeed = 4.2f;
         [SerializeField] private float attackRange = 8.5f;
         [SerializeField] private float tentacleDamage = 28f;
@@ -421,6 +421,13 @@ namespace UponHeavyTides.Level2
             {
                 StartCoroutine(DeathSequenceRoutine());
             }
+        }
+
+        public void HealPercentOfRemaining(float percent)
+        {
+            if (state == SquidState.Defeated || state == SquidState.DyingErratic || CurrentHp <= 0f) return;
+            CurrentHp = Mathf.Min(maxHp, CurrentHp + CurrentHp * Mathf.Clamp01(percent));
+            OnHealthChanged?.Invoke(CurrentHp, maxHp);
         }
 
         private IEnumerator DeathSequenceRoutine()

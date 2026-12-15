@@ -153,7 +153,7 @@ namespace UponHeavyTides.Interaction
             tmp.fontSize = 24;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = Color.white;
-            tmp.text = "<color=#FFD700><b>Bring Crab Companion into the final battle?</b></color>\n\n<color=#00FF99>[Y]</color> Yes, bring him along    |    <color=#FF6666>[N]</color> No, leave him safely behind";
+            tmp.text = "<color=#FFD700><b>Bring Crab Companion?</b></color>\n\n<color=#00FF99>[Y]</color> Yes    |    <color=#FF6666>[N]</color> No";
 
             Time.timeScale = 0f;
             while (true)

@@ -741,6 +741,10 @@ namespace UponHeavyTides.Level2
             {
                 mantisShrimp.ResetHealth();
             }
+            if (colossalSquid != null && currentStage == Level2Stage.ColossalSquidFight && !colossalSquid.IsDefeated)
+            {
+                colossalSquid.HealPercentOfRemaining(0.10f);
+            }
             UpdateObjective("Caught in the tide! Back on your feet — keep fighting!");
         }
 
