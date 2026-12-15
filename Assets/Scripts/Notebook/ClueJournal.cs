@@ -49,9 +49,26 @@ namespace UponHeavyTides.Notebook
             Debug.Log($"Clue added: {clue.Title} (total {clues.Count})");
         }
 
+        private readonly Dictionary<string, int> views = new Dictionary<string, int>();
+
         private bool Contains(Clue clue)
         {
             return clues.Exists(c => c.Id ==  clue.Id);
+        }
+
+        public bool Has(Clue clue)
+        {
+            return clue != null && Contains(clue);
+        }
+
+        public int GetViews(Clue clue)
+        {
+            return views.TryGetValue(clue.Id, out var v) ? v : 0;
+        }
+
+        public void RegisterView()
+        {
+            foreach (var clue in clues) views[clue.Id] = GetViews(clue) + 1;
         }
 
         [ContextMenu("Debug: Collect Clue")]

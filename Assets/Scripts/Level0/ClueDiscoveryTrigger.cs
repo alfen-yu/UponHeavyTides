@@ -1,6 +1,8 @@
 using UnityEngine;
 using System.Collections.Generic;
 using UponHeavyTides.Player;
+using UponHeavyTides.Core;
+using UponHeavyTides.Notebook;
 
 namespace UponHeavyTides.Level0
 {
@@ -14,6 +16,8 @@ namespace UponHeavyTides.Level0
         [Header("Blocking Rock Check")]
         [SerializeField] private Transform blockingBoulder;
         [SerializeField] private float requiredClearDistance = 1.8f;
+
+        [Header("Notebook")][SerializeField] private Clue clue;
 
         private bool hasDiscovered = false;
         private Vector3 initialBoulderPos;
@@ -104,6 +108,8 @@ namespace UponHeavyTides.Level0
         {
             if (hasDiscovered) return;
             hasDiscovered = true;
+
+            GameEvents.RaiseClueCollected(clue);
 
             Debug.Log("[Upon Heavy Tides] Monster Clue Revealed behind the boulder!");
 

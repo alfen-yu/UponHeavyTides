@@ -1,0 +1,20 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3826f7cc58383cf40813d28e5fdbe9e0, type: 3}
+  m_Name: ClueCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::UponHeavyTides.Notebook.ClueCatalog
+  clues:
+  - {fileID: 11400000, guid: 6c1253ac1b8c24744a46c8aa2a0e1f10, type: 2}
+  - {fileID: 11400000, guid: 8ca1668f5213d254fa0ccfb8407c2287, type: 2}
+  - {fileID: 11400000, guid: 11788b2ac2fcce443aa0ac2aab07aea3, type: 2}
+  - {fileID: 11400000, guid: 7ceabc6363d4caf4fbf35fca17402046, type: 2}
+  - {fileID: 11400000, guid: e37ab24a8d5f5124a839c208b268bb36, type: 2}

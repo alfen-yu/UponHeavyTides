@@ -36,6 +36,10 @@ namespace UponHeavyTides.Level2
         [SerializeField] private Light mainDirectionalLight;
         [SerializeField] private Vector3 playerRespawnPoint = new Vector3(0f, 1.05f, -19f);
 
+        [Header("Notebook")]
+        [SerializeField] private UponHeavyTides.Notebook.Clue bodyClue;
+        [SerializeField] private UponHeavyTides.Notebook.Clue heartsClue;
+
         [Header("Audio Clips")]
         [SerializeField] private AudioClip coralReefMusic;
         [SerializeField] private AudioClip bossBattleMusic;
@@ -196,6 +200,7 @@ namespace UponHeavyTides.Level2
         private void TriggerFlowerWarningDialogue()
         {
             flowerDialogueTriggered = true;
+            GameEvents.RaiseClueCollected(bodyClue);
             currentStage = Level2Stage.ExploreToCenter;
 
             if (DialogueManager.Instance != null)
@@ -251,6 +256,7 @@ namespace UponHeavyTides.Level2
         private void HandleMantisDefeated(bool protectedSchool)
         {
             currentStage = Level2Stage.MantisDefeated;
+            GameEvents.RaiseClueCollected(heartsClue);
             if (mantisShrimp != null) ObjectiveMarker.Remove(mantisShrimp.gameObject);
             if (bossBarRoot != null) bossBarRoot.SetActive(false);
 

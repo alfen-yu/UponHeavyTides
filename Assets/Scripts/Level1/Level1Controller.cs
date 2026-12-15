@@ -34,6 +34,10 @@ namespace UponHeavyTides.Level1
         [SerializeField] private GameObject goldenShellInMaze;
         [SerializeField] private GameObject clueTabletObj;
 
+        [Header("Notebook")]
+        [SerializeField] private UponHeavyTides.Notebook.Clue eyesClue;
+        [SerializeField] private UponHeavyTides.Notebook.Clue habitatClue;
+
         [Header("Maze Entry / Exit")]
         [SerializeField] private Vector3 mazeRespawnPosition = new Vector3(-20f, 1f, -22f);
         [SerializeField] private Vector3 mazeEntranceArchway = new Vector3(-20f, 2.5f, -19.5f);
@@ -396,6 +400,7 @@ namespace UponHeavyTides.Level1
         {
             if (hasDiscoveredClue) return;
             hasDiscoveredClue = true;
+            UponHeavyTides.Core.GameEvents.RaiseClueCollected(eyesClue);
             UponHeavyTides.Core.GameAudioManager.Instance?.PlayClueRevealSFX();
 
             if (clueTabletObj != null)
@@ -437,6 +442,7 @@ namespace UponHeavyTides.Level1
         private void ReturnShellToHermitCrab()
         {
             hasReturnedShell = true;
+            UponHeavyTides.Core.GameEvents.RaiseClueCollected(habitatClue);
             currentStage = Level1Stage.LevelComplete;
             UponHeavyTides.Core.GameAudioManager.Instance?.PlayShellReturnSFX();
             UponHeavyTides.Core.GameState.HasHelpedHermitCrab = true;
