@@ -269,7 +269,7 @@ namespace UponHeavyTides.Level2
             }
 
             ControlsHUD.Instance?.ShowCombatControls(false, 35f);
-            UpdateObjective("Mantis Shrimp Fight! Protect the School of Fish! [1] Punch | [2] Shield | [3] Roll | [5] Kick");
+            UpdateObjective("Mantis Shrimp Fight! Protect the School of Fish! [LMB] Kick | [RMB] Punch | [Space] Shield | [Scroll] Roll");
             RefreshPlayerStatsHUD();
 
             if (DialogueManager.Instance != null)
@@ -303,7 +303,7 @@ namespace UponHeavyTides.Level2
                 ? "The School of Fish survived and will help us later!"
                 : "The School of Fish was wiped out in the fight...";
 
-            UpdateObjective($"<color=#00FFCC>Mantis Shrimp Defeated!</color> Power Strike unlocked on [4]! {schoolNote}");
+            UpdateObjective($"<color=#00FFCC>Mantis Shrimp Defeated!</color> Power Strike unlocked on [P]! {schoolNote}");
 
             if (DialogueManager.Instance != null)
             {
@@ -436,7 +436,7 @@ namespace UponHeavyTides.Level2
             colossalSquid.BeginBossFight();
             ObjectiveMarker.Attach(colossalSquid.gameObject, new Vector3(0f, 10f, 0f), new Color(0.95f, 0.2f, 0.35f));
             UpdateBossBar("COLOSSAL SQUID", colossalSquid.CurrentHp, colossalSquid.MaxHp);
-            UpdateObjective("Final Battle: Defeat the Colossal Squid! [1] Punch | [2] Shield | [3] Roll | [4] Power Strike | [5] Kick");
+            UpdateObjective("Final Battle: Defeat the Colossal Squid! [LMB] Kick | [RMB] Punch | [P] Power Strike | [Space] Shield | [Scroll] Roll");
 
             StartIndependentAllyCombat();
         }
@@ -761,14 +761,14 @@ namespace UponHeavyTides.Level2
         {
             if (playerStatsText == null || PlayerCombat.Instance == null) return;
             string powerStr = GameState.HasPowerStrike
-                ? "<color=#00FF99>[4] Power Strike</color>"
-                : "<color=#778899>[4] Locked</color>";
+                ? "<color=#00FF99>[P] Power Strike</color>"
+                : "<color=#778899>[P] Locked</color>";
             string shieldStr = GameState.ShellShieldBroken
-                ? "<color=#888888>[2] Shield (Broken)</color>"
-                : "<color=#66FFCC>[2] Shield</color>";
+                ? "<color=#888888>[Space] Shield (Broken)</color>"
+                : "<color=#66FFCC>[Space] Shield</color>";
             playerStatsText.text =
                 $"HP: {Mathf.CeilToInt(PlayerCombat.Instance.CurrentHp)}/{Mathf.CeilToInt(PlayerCombat.Instance.MaxHp)}  |  " +
-                $"<color=#FFD700>[1] Punch</color>  |  {shieldStr}  |  <color=#77EEFF>[3] Dodge/Roll</color>  |  <color=#FF9966>[5] Kick</color>  |  {powerStr}";
+                $"<color=#FFD700>[RMB] Punch</color>  |  {shieldStr}  |  <color=#77EEFF>[Scroll] Dodge/Roll</color>  |  <color=#FF9966>[LMB] Kick</color>  |  {powerStr}";
         }
 
         private Image CreateFullScreenOverlay(Transform parent, string name)

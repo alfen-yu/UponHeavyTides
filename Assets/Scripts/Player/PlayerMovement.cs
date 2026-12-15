@@ -155,13 +155,16 @@ namespace UponHeavyTides.Player
         private void ApplyVerticalMovement()
         {
             bool jumpPressed = false;
+            bool shieldUsesSpace = UponHeavyTides.Level2.PlayerCombat.Instance != null &&
+                                   UponHeavyTides.Core.GameState.HasShellShield &&
+                                   !UponHeavyTides.Core.GameState.ShellShieldBroken;
             var keyboard = Keyboard.current;
-            if (keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
+            if (!shieldUsesSpace && keyboard != null && keyboard.spaceKey.wasPressedThisFrame)
             {
                 jumpPressed = true;
             }
 
-            if (input != null)
+            if (!shieldUsesSpace && input != null)
             {
                 try
                 {

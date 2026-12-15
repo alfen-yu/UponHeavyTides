@@ -63,6 +63,16 @@ namespace UponHeavyTides.Level2
 
         private void Update()
         {
+            if (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused)
+            {
+                SetShieldActive(false);
+                return;
+            }
+            if (UponHeavyTides.Notebook.NotebookView.Instance != null && UponHeavyTides.Notebook.NotebookView.Instance.IsOpen)
+            {
+                SetShieldActive(false);
+                return;
+            }
             if (UponHeavyTides.Level0.DialogueManager.Instance != null &&
                 UponHeavyTides.Level0.DialogueManager.Instance.IsCharacterDialogueActive)
             {
@@ -71,32 +81,32 @@ namespace UponHeavyTides.Level2
             }
 
             var kb = Keyboard.current;
-            if (kb == null) return;
+            var mouse = Mouse.current;
 
             bool wantShield = GameState.HasShellShield && !GameState.ShellShieldBroken &&
-                              (kb.digit2Key.isPressed || kb.numpad2Key.isPressed);
+                              kb != null && kb.spaceKey.isPressed;
             SetShieldActive(wantShield);
 
-            if ((kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) &&
+            if (mouse != null && mouse.rightButton.wasPressedThisFrame &&
                 Time.time >= lastAttackTime + attackCooldown)
             {
                 PerformAttack(punchDamage, "Punch", false, basicHitChance);
             }
 
-            if ((kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) &&
+            if (mouse != null && mouse.leftButton.wasPressedThisFrame &&
                 Time.time >= lastAttackTime + attackCooldown)
             {
                 PerformAttack(kickDamage, "Kick", false, basicHitChance);
             }
 
-            if ((kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) &&
+            if (kb != null && kb.pKey.wasPressedThisFrame &&
                 GameState.HasPowerStrike && Time.time >= lastAttackTime + attackCooldown)
             {
                 PerformAttack(powerStrikeDamage, "PowerStrike", true, basicHitChance);
             }
 
-            if ((kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) &&
-                !IsRolling && Time.time >= lastRollTime + rollCooldown)
+            bool scrollRolled = mouse != null && Mathf.Abs(mouse.scroll.ReadValue().y) > 0.01f;
+            if (scrollRolled && !IsRolling && Time.time >= lastRollTime + rollCooldown)
             {
                 StartCoroutine(DodgeRollRoutine());
             }

@@ -106,17 +106,17 @@ namespace UponHeavyTides.Interaction
 
             if (controlsText != null)
             {
-                string key4 = powerStrikeUnlocked
-                    ? "<color=#00FF99>[4] Power Strike (15 dmg, 50%)</color>\n"
-                    : "<color=#778899>[4] Power Strike (Locked)</color>\n";
+                string keyP = powerStrikeUnlocked
+                    ? "<color=#00FF99>[P] Power Strike (15 dmg, 50%)</color>\n"
+                    : "<color=#778899>[P] Power Strike (Locked)</color>\n";
 
                 controlsText.text =
                     "<color=#00FFCC><b>COMBAT CONTROLS</b></color>\n" +
-                    "<color=#FFD700>[1]</color> Punch (5 dmg, 50%)\n" +
-                    "<color=#FFD700>[2]</color> Shield (Hold)\n" +
-                    "<color=#FFD700>[3]</color> Dodge & Roll\n" +
-                    key4 +
-                    "<color=#FFD700>[5]</color> Kick (10 dmg, 50%)\n" +
+                    "<color=#FFD700>[Left Click]</color> Kick (10 dmg, 50%)\n" +
+                    "<color=#FFD700>[Right Click]</color> Punch (5 dmg, 50%)\n" +
+                    "<color=#FFD700>[Space (Hold)]</color> Shield\n" +
+                    "<color=#FFD700>[Scroll Wheel]</color> Dodge & Roll\n" +
+                    keyP +
                     "<color=#A0D8EF>[H]</color> Toggle Controls";
             }
 
