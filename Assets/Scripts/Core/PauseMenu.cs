@@ -13,8 +13,10 @@ namespace UponHeavyTides.Core
         public static PauseMenu Instance { get; private set; }
 
         private GameObject menuPanel;
+        private GameObject startPanel;
+        private static bool startMenuShownOnce = false;
         private bool isPaused = false;
-        public bool IsPaused => isPaused;
+        public bool IsPaused => isPaused || (startPanel != null && startPanel.activeSelf);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         private static void EnsureInstance()
@@ -37,7 +39,12 @@ namespace UponHeavyTides.Core
             SceneManager.sceneLoaded += OnSceneLoaded;
             EnsureEventSystem();
             BuildUI();
+            BuildStartMenuUI();
             SetPaused(false);
+            if (!startMenuShownOnce && SceneManager.GetActiveScene().name == "Level0")
+            {
+                ShowStartMenu();
+            }
         }
 
         private void OnDestroy()
@@ -103,6 +110,7 @@ namespace UponHeavyTides.Core
 
         public void ReturnToMainMenuLevel0()
         {
+            startMenuShownOnce = false;
             SetPaused(false);
             SceneManager.LoadScene("Level0");
         }
@@ -161,10 +169,98 @@ namespace UponHeavyTides.Core
             title.color = new Color(0.3f, 0.95f, 1f);
             title.alignment = TextAlignmentOptions.Center;
 
-            CreateButton(card.transform, "Resume", 0.56f, 0.70f, ResumeGame);
-            CreateButton(card.transform, "Restart Level", 0.38f, 0.52f, RestartLevel);
-            CreateButton(card.transform, "Main Menu (Level 0)", 0.20f, 0.34f, ReturnToMainMenuLevel0);
-            CreateButton(card.transform, "Quit Game", 0.04f, 0.16f, QuitGame);
+            CreateButton(card.transform, "Resume", 0.62f, 0.74f, ResumeGame);
+            CreateButton(card.transform, "Restart Level", 0.47f, 0.59f, RestartLevel);
+            CreateButton(card.transform, "Main Menu (Level 0)", 0.32f, 0.44f, ReturnToMainMenuLevel0);
+            CreateButton(card.transform, "Credits & Licenses", 0.17f, 0.29f, OpenCreditsFromMenu);
+            CreateButton(card.transform, "Quit Game", 0.03f, 0.14f, QuitGame);
+        }
+
+        private void ShowStartMenu()
+        {
+            startMenuShownOnce = true;
+            if (startPanel != null) startPanel.SetActive(true);
+            Time.timeScale = 0f;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void StartGameFromMenu()
+        {
+            if (startPanel != null) startPanel.SetActive(false);
+            Time.timeScale = 1f;
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        private void OpenCreditsFromMenu()
+        {
+            if (CreditsUI.Instance != null)
+            {
+                CreditsUI.Instance.ShowCredits(false, () =>
+                {
+                    if (isPaused || (startPanel != null && startPanel.activeSelf))
+                    {
+                        Time.timeScale = 0f;
+                        Cursor.lockState = CursorLockMode.None;
+                        Cursor.visible = true;
+                    }
+                });
+            }
+        }
+
+        private void BuildStartMenuUI()
+        {
+            GameObject canvasObj = new GameObject("StartMenu_Canvas");
+            canvasObj.transform.SetParent(transform, false);
+            var canvas = canvasObj.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 105;
+            var scaler = canvasObj.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920, 1080);
+            canvasObj.AddComponent<GraphicRaycaster>();
+
+            startPanel = new GameObject("StartPanel");
+            startPanel.transform.SetParent(canvasObj.transform, false);
+            var bgRect = startPanel.AddComponent<RectTransform>();
+            bgRect.anchorMin = Vector2.zero;
+            bgRect.anchorMax = Vector2.one;
+            bgRect.offsetMin = Vector2.zero;
+            bgRect.offsetMax = Vector2.zero;
+            startPanel.AddComponent<Image>().color = new Color(0.01f, 0.05f, 0.11f, 0.86f);
+
+            GameObject card = new GameObject("StartCard");
+            card.transform.SetParent(startPanel.transform, false);
+            var cardRect = card.AddComponent<RectTransform>();
+            cardRect.anchorMin = new Vector2(0.32f, 0.22f);
+            cardRect.anchorMax = new Vector2(0.68f, 0.78f);
+            cardRect.offsetMin = Vector2.zero;
+            cardRect.offsetMax = Vector2.zero;
+            card.AddComponent<Image>().color = new Color(0.03f, 0.13f, 0.22f, 0.96f);
+            var outline = card.AddComponent<Outline>();
+            outline.effectColor = new Color(0.25f, 0.9f, 1f, 0.85f);
+            outline.effectDistance = new Vector2(3f, 3f);
+
+            GameObject titleObj = new GameObject("Title");
+            titleObj.transform.SetParent(card.transform, false);
+            var tRect = titleObj.AddComponent<RectTransform>();
+            tRect.anchorMin = new Vector2(0.05f, 0.70f);
+            tRect.anchorMax = new Vector2(0.95f, 0.92f);
+            tRect.offsetMin = Vector2.zero;
+            tRect.offsetMax = Vector2.zero;
+            var title = titleObj.AddComponent<TextMeshProUGUI>();
+            title.text = "UPON HEAVY TIDES";
+            title.fontSize = 40;
+            title.fontStyle = FontStyles.Bold;
+            title.color = new Color(0.3f, 0.95f, 1f);
+            title.alignment = TextAlignmentOptions.Center;
+
+            CreateButton(card.transform, "Start Game", 0.46f, 0.62f, StartGameFromMenu);
+            CreateButton(card.transform, "Credits & Licenses", 0.26f, 0.42f, OpenCreditsFromMenu);
+            CreateButton(card.transform, "Quit Game", 0.06f, 0.22f, QuitGame);
+
+            startPanel.SetActive(false);
         }
 
         private void CreateButton(Transform parent, string label, float yMin, float yMax, UnityEngine.Events.UnityAction onClick)

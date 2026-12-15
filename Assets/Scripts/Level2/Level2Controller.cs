@@ -678,7 +678,14 @@ namespace UponHeavyTides.Level2
                         speakerColor = new Color(1f, 0.65f, 0.25f),
                         text = "It's over... Look at the early sunrise breaking through the water. You saved the reef!"
                     }
+                }, () =>
+                {
+                    UponHeavyTides.Core.CreditsUI.Instance?.ShowCredits(true);
                 });
+            }
+            else
+            {
+                UponHeavyTides.Core.CreditsUI.Instance?.ShowCredits(true);
             }
         }
 
