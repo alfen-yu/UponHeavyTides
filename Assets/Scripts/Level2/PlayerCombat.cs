@@ -84,28 +84,28 @@ namespace UponHeavyTides.Level2
             var mouse = Mouse.current;
 
             bool wantShield = GameState.HasShellShield && !GameState.ShellShieldBroken &&
-                              kb != null && kb.spaceKey.isPressed;
+                              GameInput.ShieldHeld;
             SetShieldActive(wantShield);
 
-            if (mouse != null && mouse.rightButton.wasPressedThisFrame &&
+            if (((mouse != null && mouse.rightButton.wasPressedThisFrame) || GameInput.PunchPressed) &&
                 Time.time >= lastAttackTime + attackCooldown)
             {
                 PerformAttack(punchDamage, "Punch", false, basicHitChance);
             }
 
-            if (mouse != null && mouse.leftButton.wasPressedThisFrame &&
+            if (((mouse != null && mouse.leftButton.wasPressedThisFrame) || GameInput.KickPressed) &&
                 Time.time >= lastAttackTime + attackCooldown)
             {
                 PerformAttack(kickDamage, "Kick", false, basicHitChance);
             }
 
-            if (kb != null && kb.pKey.wasPressedThisFrame &&
+            if (GameInput.PowerStrikePressed &&
                 GameState.HasPowerStrike && Time.time >= lastAttackTime + attackCooldown)
             {
                 PerformAttack(powerStrikeDamage, "PowerStrike", true, basicHitChance);
             }
 
-            bool scrollRolled = mouse != null && Mathf.Abs(mouse.scroll.ReadValue().y) > 0.01f;
+            bool scrollRolled = (mouse != null && Mathf.Abs(mouse.scroll.ReadValue().y) > 0.01f) || GameInput.RollPressed;
             if (scrollRolled && !IsRolling && Time.time >= lastRollTime + rollCooldown)
             {
                 StartCoroutine(DodgeRollRoutine());

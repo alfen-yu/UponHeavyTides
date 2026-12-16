@@ -62,12 +62,7 @@ namespace UponHeavyTides.Level0
                 return;
             }
 
-            bool interactPressed = false;
-            var keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                interactPressed = keyboard.eKey.wasPressedThisFrame;
-            }
+            bool interactPressed = UponHeavyTides.Core.GameInput.InteractPressed;
 
             if (playerInRange && interactPressed)
             {

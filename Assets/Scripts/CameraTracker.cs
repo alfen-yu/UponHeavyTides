@@ -19,6 +19,10 @@ public class CameraTracker : MonoBehaviour
     [SerializeField] public float mouseSensitivityX = 0.16f;
     [Tooltip("Vertical mouse sensitivity")]
     [SerializeField] public float mouseSensitivityY = 0.13f;
+    [Tooltip("Horizontal look speed with the controller's right stick (degrees per second)")]
+    [SerializeField] public float stickSensitivityX = 150f;
+    [Tooltip("Vertical look speed with the controller's right stick (degrees per second)")]
+    [SerializeField] public float stickSensitivityY = 100f;
     [Tooltip("Invert vertical look axis")]
     [SerializeField] public bool invertY = false;
     [Tooltip("Minimum vertical angle (looking up)")]
@@ -81,6 +85,20 @@ public class CameraTracker : MonoBehaviour
         }
         HandleCursorLockToggle();
         HandleMouseLook();
+        HandleStickLook();
+    }
+
+    private void HandleStickLook()
+    {
+        Vector2 look = UponHeavyTides.Core.GameInput.Look;
+        if (look.sqrMagnitude <= 0f) return;
+
+        currentYaw += look.x * stickSensitivityX * Time.deltaTime;
+        currentPitch -= look.y * stickSensitivityY * Time.deltaTime * (invertY ? -1f : 1f);
+        currentPitch = Mathf.Clamp(currentPitch, minPitch, maxPitch);
+
+        if (currentYaw < 0f) currentYaw += 360f;
+        if (currentYaw >= 360f) currentYaw -= 360f;
     }
 
     private void HandleCursorLockToggle()

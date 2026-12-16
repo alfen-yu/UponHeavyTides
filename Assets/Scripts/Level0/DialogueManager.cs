@@ -75,14 +75,9 @@ namespace UponHeavyTides.Level0
         {
             if (!IsDialogueActive) return;
 
-            bool advancePressed = false;
-            var keyboard = Keyboard.current;
-            if (keyboard != null)
-            {
-                advancePressed = keyboard.eKey.wasPressedThisFrame;
-            }
+            bool advancePressed = UponHeavyTides.Core.GameInput.InteractPressed;
 
-            if (keyboard != null && keyboard.tabKey.wasPressedThisFrame)
+            if (UponHeavyTides.Core.GameInput.SkipPressed)
             {
                 if (typingCoroutine != null) StopCoroutine(typingCoroutine);
                 isTyping = false;

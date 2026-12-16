@@ -207,8 +207,7 @@ namespace UponHeavyTides.Level1
                     return;
                 }
 
-                var kb = UnityEngine.InputSystem.Keyboard.current;
-                if (kb != null && (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame))
+                if (UponHeavyTides.Core.GameInput.SubmitPressed)
                 {
                     UpdateObjective("<color=#00FFCC>Objective Complete</color>");
                 }

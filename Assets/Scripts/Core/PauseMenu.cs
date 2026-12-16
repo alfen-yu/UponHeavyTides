@@ -68,23 +68,36 @@ namespace UponHeavyTides.Core
             {
                 GameObject esObj = new GameObject("EventSystem");
                 es = esObj.AddComponent<EventSystem>();
-                esObj.AddComponent<InputSystemUIInputModule>();
+                var module = esObj.AddComponent<InputSystemUIInputModule>();
+                if (module.actionsAsset == null) module.AssignDefaultActions();
             }
             else if (es.GetComponent<InputSystemUIInputModule>() == null)
             {
                 var legacy = es.GetComponent<StandaloneInputModule>();
                 if (legacy != null) Destroy(legacy);
-                es.gameObject.AddComponent<InputSystemUIInputModule>();
+                var module = es.gameObject.AddComponent<InputSystemUIInputModule>();
+                if (module.actionsAsset == null) module.AssignDefaultActions();
             }
         }
 
         private void Update()
         {
-            var kb = Keyboard.current;
-            if (kb != null && kb.escapeKey.wasPressedThisFrame)
+            if (startPanel != null && startPanel.activeSelf && GameInput.PadStartPressed)
+            {
+                StartGameFromMenu();
+                return;
+            }
+
+            if (GameInput.PausePressed)
             {
                 SetPaused(!isPaused);
             }
+        }
+
+        private void FocusActiveMenu()
+        {
+            if (startPanel != null && startPanel.activeSelf) GameInput.FocusFirstButton(startPanel);
+            else if (menuPanel != null && menuPanel.activeSelf) GameInput.FocusFirstButton(menuPanel);
         }
 
         public void SetPaused(bool paused)
@@ -92,6 +105,7 @@ namespace UponHeavyTides.Core
             isPaused = paused;
             if (paused) EnsureEventSystem();
             if (menuPanel != null) menuPanel.SetActive(paused);
+            if (paused) FocusActiveMenu();
             Time.timeScale = paused ? 0f : 1f;
             Cursor.lockState = paused ? CursorLockMode.None : CursorLockMode.Locked;
             Cursor.visible = paused;
@@ -183,6 +197,7 @@ namespace UponHeavyTides.Core
             Time.timeScale = 0f;
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            FocusActiveMenu();
         }
 
         private void StartGameFromMenu()
@@ -204,6 +219,7 @@ namespace UponHeavyTides.Core
                         Time.timeScale = 0f;
                         Cursor.lockState = CursorLockMode.None;
                         Cursor.visible = true;
+                        FocusActiveMenu();
                     }
                 });
             }

@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 using TMPro;
+using UponHeavyTides.Core;
 
 namespace UponHeavyTides.Interaction
 {
@@ -45,8 +46,7 @@ namespace UponHeavyTides.Interaction
 
         private void Update()
         {
-            var kb = Keyboard.current;
-            if (kb != null && kb.hKey.wasPressedThisFrame)
+            if (UponHeavyTides.Core.GameInput.HudTogglePressed)
             {
                 ShowTemporarily(tempShowDuration);
             }
@@ -106,18 +106,19 @@ namespace UponHeavyTides.Interaction
 
             if (controlsText != null)
             {
+                string powerKey = GameInput.WithPad("P", GameInput.Label(PadButton.North));
                 string keyP = powerStrikeUnlocked
-                    ? "<color=#00FF99>[P] Power Strike (15 dmg, 50%)</color>\n"
-                    : "<color=#778899>[P] Power Strike (Locked)</color>\n";
+                    ? "<color=#00FF99>[" + powerKey + "] Power Strike (15 dmg, 50%)</color>\n"
+                    : "<color=#778899>[" + powerKey + "] Power Strike (Locked)</color>\n";
 
                 controlsText.text =
                     "<color=#00FFCC><b>COMBAT CONTROLS</b></color>\n" +
-                    "<color=#FFD700>[Left Click]</color> Kick (10 dmg, 50%)\n" +
-                    "<color=#FFD700>[Right Click]</color> Punch (5 dmg, 50%)\n" +
-                    "<color=#FFD700>[Space (Hold)]</color> Shield\n" +
-                    "<color=#FFD700>[Scroll Wheel]</color> Dodge & Roll\n" +
+                    "<color=#FFD700>[" + GameInput.WithPad("Left Click", GameInput.Label(PadButton.RightShoulder)) + "]</color> Kick (10 dmg, 50%)\n" +
+                    "<color=#FFD700>[" + GameInput.WithPad("Right Click", GameInput.Label(PadButton.RightTrigger)) + "]</color> Punch (5 dmg, 50%)\n" +
+                    "<color=#FFD700>[" + GameInput.WithPad("Space", GameInput.Label(PadButton.South)) + " (Hold)]</color> Shield\n" +
+                    "<color=#FFD700>[" + GameInput.WithPad("Scroll Wheel", GameInput.Label(PadButton.East)) + "]</color> Dodge & Roll\n" +
                     keyP +
-                    "<color=#A0D8EF>[H]</color> Toggle Controls";
+                    "<color=#A0D8EF>[" + GameInput.WithPad("H", "D-pad Up") + "]</color> Toggle Controls";
             }
 
             SetVisible(true);
@@ -128,12 +129,12 @@ namespace UponHeavyTides.Interaction
             if (controlsText == null) return;
             controlsText.text =
                 "<color=#00FFCC><b>CONTROLS</b></color>\n" +
-                "<color=#FFD700>[WASD / Arrows]</color> Move\n" +
-                "<color=#FFD700>[Mouse]</color> Look Around\n" +
-                "<color=#FFD700>[Space]</color> Jump\n" +
-                "<color=#FFD700>[E]</color> Talk / Continue\n" +
-                "<color=#FFD700>[N]</color> Open/Close Notebook\n" +
-                "<color=#A0D8EF>[H]</color> Toggle Controls (3s)";
+                "<color=#FFD700>[" + GameInput.WithPad("WASD / Arrows", "L Stick") + "]</color> Move\n" +
+                "<color=#FFD700>[" + GameInput.WithPad("Mouse", "R Stick") + "]</color> Look Around\n" +
+                "<color=#FFD700>[" + GameInput.WithPad("Space", GameInput.Label(PadButton.South)) + "]</color> Jump\n" +
+                "<color=#FFD700>[" + GameInput.WithPad("E", GameInput.Label(PadButton.West)) + "]</color> Talk / Continue\n" +
+                "<color=#FFD700>[" + GameInput.WithPad("N", GameInput.Label(PadButton.Select)) + "]</color> Open/Close Notebook\n" +
+                "<color=#A0D8EF>[" + GameInput.WithPad("H", "D-pad Up") + "]</color> Toggle Controls (3s)";
         }
 
         private void SetVisible(bool visible)

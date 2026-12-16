@@ -153,27 +153,27 @@ namespace UponHeavyTides.Interaction
             tmp.fontSize = 24;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = Color.white;
-            tmp.text = "<color=#FFD700><b>Bring Crab Companion?</b></color>\n\n<color=#00FF99>[Y]</color> Yes    |    <color=#FF6666>[N]</color> No";
+            tmp.text = "<color=#FFD700><b>Bring Crab Companion?</b></color>\n\n<color=#00FF99>[" +
+                       GameInput.WithPad("Y", GameInput.Label(PadButton.South)) + "]</color> Yes    |    <color=#FF6666>[" +
+                       GameInput.WithPad("N", GameInput.Label(PadButton.East)) + "]</color> No";
 
             Time.timeScale = 0f;
+            GameInput.BlockNotebook = true;
             while (true)
             {
-                var kb = Keyboard.current;
-                if (kb != null)
+                if (GameInput.YesPressed)
                 {
-                    if (kb.yKey.wasPressedThisFrame)
-                    {
-                        GameState.BringCrabToLevel2 = true;
-                        break;
-                    }
-                    if (kb.nKey.wasPressedThisFrame)
-                    {
-                        GameState.BringCrabToLevel2 = false;
-                        break;
-                    }
+                    GameState.BringCrabToLevel2 = true;
+                    break;
+                }
+                if (GameInput.NoPressed)
+                {
+                    GameState.BringCrabToLevel2 = false;
+                    break;
                 }
                 yield return null;
             }
+            GameInput.BlockNotebook = false;
             Time.timeScale = 1f;
             Destroy(choiceCanvasObj);
             SceneManager.LoadScene(targetSceneName);

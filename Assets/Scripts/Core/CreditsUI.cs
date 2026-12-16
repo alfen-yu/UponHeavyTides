@@ -43,6 +43,7 @@ namespace UponHeavyTides.Core
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             Time.timeScale = 0f;
+            GameInput.FocusFirstButton(creditsPanel);
         }
 
         public void HideCredits()

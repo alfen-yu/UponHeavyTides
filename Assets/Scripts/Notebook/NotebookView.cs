@@ -41,8 +41,19 @@ namespace UponHeavyTides.Notebook
 
         private void OnEnable()
         {
+            EnsureBinding("<Gamepad>/select");
             toggleAction.Enable();
             toggleAction.performed += OnTogglePressed;
+        }
+
+        // The keyboard binding is saved in the prefab; the controller binding is added here.
+        private void EnsureBinding(string path)
+        {
+            foreach (var binding in toggleAction.bindings)
+            {
+                if (binding.path == path) return;
+            }
+            toggleAction.AddBinding(path);
         }
 
         private void OnDisable()
@@ -54,6 +65,7 @@ namespace UponHeavyTides.Notebook
 
         private void OnTogglePressed(InputAction.CallbackContext ctx)
         {
+            if (GameInput.BlockNotebook) return;
             if (PauseMenu.Instance != null && PauseMenu.Instance.IsPaused) return;
             if (UponHeavyTides.Level0.DialogueManager.Instance != null && UponHeavyTides.Level0.DialogueManager.Instance.IsCharacterDialogueActive) return;
             SetOpen(!isOpen);
